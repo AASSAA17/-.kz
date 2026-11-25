@@ -189,7 +189,7 @@ export default function Director({ locations, error, retry }) {
           <div className="director-export-actions"><button type="button" className="button primary director-export" onClick={() => downloadFile(shootSheet(brief, space), `semka-call-sheet-${brief.date}.html`, "text/html;charset=utf-8")}><Icon name="download" size={18} /> Лист для команды</button><button type="button" className="text-link" onClick={() => downloadBrief(brief, shortlist, space)}>Скачать бриф TXT <Icon name="download" size={14} /></button><small>HTML открывается без интернета. Для печати откройте файл и нажмите Ctrl+P.</small></div>
         </section>
       </div>
-      <ShootDay key={`day-${active.id}`} plan={brief.dayPlan} duration={brief.duration} update={(value) => update("dayPlan", value)} />
+      <ShootDay key={`day-${active.id}`} plan={brief.dayPlan} duration={brief.duration} projectTitle={brief.title} shots={brief.shots} toggleShot={(id) => update("shots", brief.shots.map((shot) => shot.id === id ? { ...shot, done: !shot.done } : shot))} update={(value) => update("dayPlan", value)} />
       <section className="director-results" aria-labelledby="recommendations-title">
         <div className="director-panel-heading"><h2 id="recommendations-title">Подборка площадок</h2>{shortlist.length > 0 && canCheckDate && <Link className="button primary" to={planner}>Проверить свободное время <Icon name="arrow" size={17} /></Link>}</div>
         {error ? <><ErrorBox>{error}</ErrorBox><button className="button" onClick={retry}>Повторить</button></> : !locations.length ? <Loading text="Загружаем площадки…" /> : (

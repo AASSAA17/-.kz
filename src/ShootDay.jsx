@@ -1,8 +1,11 @@
 import React, { useState } from "react";
 import { daySchedule, preparationItems } from "./shoot-day.mjs";
 import { Icon } from "./ui";
+import TimingTools from "./TimingTools";
+import OnSetMode from "./OnSetMode";
+import "./onset.css";
 
-export default function ShootDay({ plan, duration, update }) {
+export default function ShootDay({ plan, duration, update, projectTitle, shots = [], toggleShot }) {
   const [title, setTitle] = useState("");
   const [minutes, setMinutes] = useState("15");
   const schedule = daySchedule(plan, duration);
@@ -13,13 +16,14 @@ export default function ShootDay({ plan, duration, update }) {
     changeTasks(tasks);
   }
   return <section className="shoot-day" aria-labelledby="shoot-day-title">
-    <div className="shoot-day-heading"><div><span className="eyebrow">План, который можно взять на площадку</span><h2 id="shoot-day-title">Всё по времени.<br /><em>Всё под рукой.</em></h2></div><p>Разложите съёмку на этапы и проверьте подготовку. Тайминг и чек-лист сохраняются вместе с брифом.</p></div>
+    <div className="shoot-day-heading"><div><span className="eyebrow">План, который можно взять на площадку</span><h2 id="shoot-day-title">Всё по времени.<br /><em>Всё под рукой.</em></h2></div><div className="shoot-day-launch"><p>Разложите съёмку на этапы и проверьте подготовку. На площадке откройте крупный таймер и шот-лист.</p><OnSetMode key={JSON.stringify([plan.start, duration, plan.tasks])} plan={plan} duration={duration} title={projectTitle} shots={shots} toggleShot={toggleShot} /></div></div>
     <div className="shoot-day-grid">
       <div className="day-timeline director-panel">
         <div className="day-panel-heading"><h3><Icon name="clock" size={20} /> Съёмочный день</h3><label>Планируемое начало<select aria-label="Планируемое начало" value={plan.start} onChange={(e) => update({ ...plan, start: e.target.value })}>{Array.from({ length: 12 }, (_, i) => `${String(i + 9).padStart(2, "0")}:00`).map((time) => <option key={time}>{time}</option>)}</select></label></div>
         <div className="day-time-summary"><strong>{plan.start} <span>—</span> {schedule.end}</strong><span>{duration} ч аренды · {schedule.used} мин в плане</span></div>
         <div className="day-capacity" aria-label={`В плане ${schedule.used} из ${duration * 60} минут`}><span style={{ width: `${Math.min(100, schedule.used / (duration * 60) * 100)}%` }} className={schedule.overrun ? "over" : ""} /></div>
         <div className={schedule.overrun || schedule.afterClosing ? "day-balance warning" : "day-balance"} role="status">{schedule.overrun ? `План превышает аренду на ${schedule.overrun} мин. Сократите этапы или увеличьте длительность.` : schedule.remaining ? `Резерв на паузы и непредвиденное: ${schedule.remaining} мин.` : "Все этапы укладываются в аренду."}{schedule.afterClosing > 0 && <span>План выходит за рабочее время студии: завершите до 21:00.</span>}</div>
+        <TimingTools plan={plan} duration={duration} update={update} />
         <ol className="day-tasks">{schedule.rows.map((task, index) => <li key={task.id} className={task.outsideRental ? "over" : ""}>
           <div className="day-task-time"><b>{task.from}</b><span>{task.through}</span></div>
           <div className="day-task-info"><strong>{task.title}</strong><div className="day-task-duration"><label><input key={task.minutes} aria-label={`Минут на этап: ${task.title}`} type="number" min={1} max={480} step={1} defaultValue={task.minutes} onBlur={(event) => {

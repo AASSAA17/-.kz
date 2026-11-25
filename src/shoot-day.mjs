@@ -47,3 +47,22 @@ export function daySchedule(plan, duration) {
   const used = cursor - start;
   return { rows, used, remaining: Math.max(0, duration * 60 - used), overrun: Math.max(0, used - duration * 60), afterClosing: Math.max(0, Math.max(cursor, start + duration * 60) - 21 * 60), end: time(start + duration * 60) };
 }
+
+export function redistributePlan(plan, duration, reserve = 10) {
+  if (!Number.isInteger(duration) || duration < 1 || duration > 8 || !Number.isInteger(reserve) || reserve < 0 || reserve > 30)
+    throw new Error("Проверьте длительность аренды и резерв от 0 до 30 минут.");
+  const clean = normalizeDayPlan(plan, duration);
+  if (!clean.tasks.length) return clean;
+  const available = duration * 60 - reserve - clean.tasks.length;
+  if (available < 0) throw new Error("Для каждого этапа нужна хотя бы одна минута.");
+  const total = clean.tasks.reduce((sum, task) => sum + task.minutes, 0);
+  if (total === duration * 60 - reserve) return clean;
+  const shares = clean.tasks.map((task, index) => {
+    const exact = available * task.minutes / total;
+    return { index, minutes: 1 + Math.floor(exact), fraction: exact - Math.floor(exact) };
+  });
+  const remainder = duration * 60 - reserve - shares.reduce((sum, share) => sum + share.minutes, 0);
+  const ranked = [...shares].sort((a, b) => b.fraction - a.fraction || a.index - b.index);
+  for (let i = 0; i < remainder; i++) ranked[i].minutes++;
+  return { ...clean, tasks: clean.tasks.map((task, index) => ({ ...task, minutes: shares[index].minutes })) };
+}
