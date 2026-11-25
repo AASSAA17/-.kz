@@ -9,7 +9,6 @@ import {
   locationImage,
 } from "./lib";
 import { Icon, Link, ErrorBox, Loading, Status } from "./ui";
-import Admin from "./Admin";
 import { Auth } from "./Auth";
 import Planner from "./Planner";
 import Director from "./Director";
@@ -26,6 +25,8 @@ import "./cinema.css";
 import "./experience.css";
 import "./studio.css";
 import "./continuity.css";
+
+const Admin = React.lazy(() => import("./Admin.jsx"));
 
 function Header({ path, compareCount }) {
   const [menu, setMenu] = useState(false);
@@ -1089,7 +1090,7 @@ function App() {
       <Header path={path} compareCount={selected.filter((id) => locations.some((loc) => loc.id === id)).length} />
       <main id="main">
         {["/login", "/register", "/verify-phone", "/profile"].includes(path) ? (<Auth path={path} />) : path === "/admin" ? (
-          <Admin locations={locations} />
+          <React.Suspense fallback={<Loading text="Открываем кабинет студии…" />}><Admin locations={locations} /></React.Suspense>
         ) : status ? (
           <BookingStatus key={status[1]} token={status[1]} />
         ) : detail ? (

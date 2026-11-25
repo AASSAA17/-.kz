@@ -123,6 +123,29 @@ test("PostgreSQL: independent instances share durable, race-safe inventory", {
     assert.deepEqual(result.data.locations[0].times, ["17:00", "18:00", "19:00"]);
   });
 
+  await t.test("studio overview reads confirmed bookings, holds and blocks across application instances", async () => {
+    const date = "2026-10-25";
+    const cookie = await a.login();
+    const booking = await a.book(input({ date }));
+    assert.equal(booking.status, 201);
+    assert.equal((await a.api(`/api/admin/bookings/${booking.data.booking.id}`, {
+      method: "PATCH", cookie, body: { status: "confirmed" },
+    })).status, 200);
+    assert.equal((await a.book(input({ date, locationId: "garden", duration: 1 }))).status, 201);
+    assert.equal((await a.api("/api/admin/blocks", {
+      method: "POST", cookie, body: { locationId: "loft", date, startTime: "15:00", duration: 2, reason: "PG studio maintenance" },
+    })).status, 201);
+    const overview = await b.api(`/api/admin/overview?date=${date}`, { cookie });
+    assert.equal(overview.status, 200);
+    assert.deepEqual(overview.data.metrics, {
+      capacityHours: 420, confirmedHours: 2, pendingHours: 1, blockedHours: 2,
+      freeHours: 415, elapsedFreeHours: 0, confirmedValue: 30000, occupancy: 0.7,
+    });
+    const slots = overview.data.locations.find((loc) => loc.id === "loft").schedule[0].slots;
+    assert.equal(slots.find((slot) => slot.time === "10:00").entityId, booking.data.booking.id);
+    assert.equal(slots.find((slot) => slot.time === "15:00").state, "blocked");
+  });
+
   await t.test("one idempotency key cannot concurrently create different non-overlapping bookings", async () => {
     const key = randomUUID();
     const marker = "PG simultaneous changed payload";

@@ -11,6 +11,7 @@ import { dirname, resolve, extname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { locations } from "./locations.mjs";
 import { rankSpaces, shootScenes, startPeriods } from "../shared/discovery.mjs";
+import { buildStudioOverview, studioDays } from "./studio-overview.mjs";
 
 const HOUR = 3600000;
 const DAY = 24 * HOUR;
@@ -882,6 +883,18 @@ export async function createApp({
           .run(currentSession.token_hash);
         setCookie(res, "", req, 0);
         return send(res, 200, { authenticated: false });
+      }
+      if (method === "GET" && path === "/api/admin/overview") {
+        const at = now();
+        const date = url.searchParams.get("date") || astanaDate(at);
+        const parsed = /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(`${date}T00:00:00Z`) : NaN;
+        if (!Number.isFinite(parsed) || new Date(parsed).toISOString().slice(0, 10) !== date || date < "1000-01-01" || date > "9998-12-31")
+          fail(400, "Укажите существующую дату начала недели.", "INVALID_DATE");
+        const days = studioDays(date);
+        const records = await db.prepare(
+          "SELECT id,location_id,date,start_time,end_time,status,total_price,expires_at,'booking' AS kind FROM bookings WHERE date BETWEEN ? AND ? AND status IN ('pending','confirmed') AND (status='confirmed' OR expires_at>?) UNION ALL SELECT id,location_id,date,start_time,end_time,'blocked' AS status,0 AS total_price,NULL AS expires_at,'block' AS kind FROM blocks WHERE date BETWEEN ? AND ?",
+        ).all(days[0], days.at(-1), iso(at), days[0], days.at(-1));
+        return send(res, 200, buildStudioOverview({ catalog: locations, days, records, now: at }));
       }
       if (method === "GET" && path === "/api/admin/bookings") {
         const status = url.searchParams.get("status") || "";

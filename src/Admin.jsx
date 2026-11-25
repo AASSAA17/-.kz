@@ -1,6 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { api, money, dateLabel, astanaDate, statusLabels } from "./lib";
 import { Icon, ErrorBox, Loading, Status, Link } from "./ui";
+import StudioOverview from "./StudioOverview";
+import StudioAudit from "./StudioAudit";
+import { downloadBookings } from "./studio-export.mjs";
+import "./studio-admin.css";
 export default function Admin({ locations }) {
   const [auth, setAuth] = useState(null),
     [password, setPassword] = useState(""),
@@ -11,8 +15,14 @@ export default function Admin({ locations }) {
     [filter, setFilter] = useState(""),
     [query, setQuery] = useState(""),
     [date, setDate] = useState(""),
-    [tab, setTab] = useState("bookings"),
+    [tab, setTab] = useState("overview"),
     [notice, setNotice] = useState("");
+  const [locationFilter, setLocationFilter] = useState("");
+  const [sort, setSort] = useState("newest");
+  const [revision, setRevision] = useState(0);
+  const [ready, setReady] = useState(false);
+  const loadLock = useRef(false);
+  const sectionHeading = useRef(null);
   const [block, setBlock] = useState({
     locationId: "",
     date: astanaDate(1),
@@ -25,27 +35,38 @@ export default function Admin({ locations }) {
       .then((d) => setAuth(d.authenticated))
       .catch(() => setAuth(false));
   }, []);
-  async function load() {
-    try {
-      const [a, b] = await Promise.all([
-        api("/admin/bookings"),
-        api("/admin/blocks"),
-      ]);
-      setBookings(a.bookings);
-      setBlocks(b.blocks);
-      setError("");
-      return true;
-    } catch (e) {
-      setError(e.message);
-      setNotice("");
-      if (e.status === 401) setAuth(false);
-      return false;
+  async function load(force = false) {
+    if (loadLock.current) {
+      const result = await loadLock.current;
+      return force ? load(true) : result;
     }
+    const operation = (async () => {
+      try {
+        const [a, b] = await Promise.all([
+          api("/admin/bookings"),
+          api("/admin/blocks"),
+        ]);
+        setBookings(a.bookings);
+        setBlocks(b.blocks);
+        setReady(true);
+        setRevision((value) => value + 1);
+        setError("");
+        return true;
+      } catch (e) {
+        setError(e.message);
+        setNotice("");
+        if (e.status === 401) setAuth(false);
+        return false;
+      }
+    })();
+    loadLock.current = operation;
+    try { return await operation; }
+    finally { if (loadLock.current === operation) loadLock.current = null; }
   }
   useEffect(() => {
     if (auth) {
       load();
-      const id = setInterval(load, 30000);
+      const id = setInterval(() => load(), 30000);
       return () => clearInterval(id);
     }
   }, [auth]);
@@ -73,6 +94,7 @@ export default function Admin({ locations }) {
       setAuth(false);
       setBookings([]);
       setBlocks([]);
+      setReady(false);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -85,9 +107,9 @@ export default function Admin({ locations }) {
     setNotice("");
     try {
       await fn();
-      if (await load()) setNotice(message);
+      if (await load(true)) setNotice(message);
     } catch (e) {
-      if (e.status === 409) await load();
+      if (e.status === 409) await load(true);
       setError(e.message);
       if (e.status === 401) setAuth(false);
     } finally {
@@ -98,11 +120,28 @@ export default function Admin({ locations }) {
     (b) =>
       (!filter || b.status === filter) &&
       (!date || b.date === date) &&
+      (!locationFilter || b.locationId === locationFilter) &&
       (!query ||
         `${b.id} ${b.name} ${b.phone} ${b.locationName}`
           .toLowerCase()
           .includes(query.toLowerCase())),
   );
+  if (sort === "upcoming") visible.sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime) || a.id.localeCompare(b.id));
+  if (sort === "value") visible.sort((a, b) => b.totalPrice - a.totalPrice || a.id.localeCompare(b.id));
+  function openBooking(id) {
+    setFilter(""); setDate(""); setLocationFilter(""); setQuery(id); setTab("bookings"); setNotice("");
+    sectionHeading.current?.focus({ preventScroll: true });
+    sectionHeading.current?.scrollIntoView({ block: "start" });
+  }
+  function openBlockTime(value) {
+    setBlock(value); setTab("blocks"); setNotice("Проверьте параметры и укажите причину перед закрытием времени.");
+    sectionHeading.current?.focus({ preventScroll: true });
+    sectionHeading.current?.scrollIntoView({ block: "start" });
+  }
+  function chooseTab(value) {
+    setTab(value);
+    setNotice("");
+  }
   if (auth === null) return <Loading text="Проверяем вход…" />;
   if (!auth)
     return (
@@ -145,8 +184,7 @@ export default function Admin({ locations }) {
             <Icon name="arrow" />
           </button>
           <p className="panel-note">
-            Для локального запуска пароль создан командой настройки и сохранён в
-            файле .env.
+            Доступ предназначен для команды студии. Используйте выданный вам пароль.
           </p>
           <Link to="/" className="text-link">
             ← Вернуться к сайту
@@ -177,7 +215,7 @@ export default function Admin({ locations }) {
           </button>
         </div>
       </div>
-      <div className="stat-grid">
+      {ready && <div className="stat-grid">
         <div>
           <span>Всего заявок</span>
           <b>{bookings.length}</b>
@@ -196,28 +234,33 @@ export default function Admin({ locations }) {
           <span>Закрытых интервалов</span>
           <b>{blocks.length}</b>
         </div>
-      </div>
-      <div className="admin-tabs">
+      </div>}
+      <nav className="admin-tabs" aria-label="Разделы кабинета">
+        <button className={tab === "overview" ? "selected" : ""} aria-pressed={tab === "overview"} onClick={() => chooseTab("overview")}><Icon name="grid" size={16} /> Обзор студии</button>
         <button
           className={tab === "bookings" ? "selected" : ""}
-          onClick={() => setTab("bookings")}
+          aria-pressed={tab === "bookings"}
+          onClick={() => chooseTab("bookings")}
         >
           Заявки
         </button>
         <button
           className={tab === "blocks" ? "selected" : ""}
-          onClick={() => setTab("blocks")}
+          aria-pressed={tab === "blocks"}
+          onClick={() => chooseTab("blocks")}
         >
           Закрытое время
         </button>
-      </div>
+        <button className={tab === "audit" ? "selected" : ""} aria-pressed={tab === "audit"} onClick={() => chooseTab("audit")}><Icon name="clock" size={16} /> Журнал изменений</button>
+      </nav>
       <ErrorBox>{error}</ErrorBox>
       {notice && (
         <div className="notice" role="status">
           {notice}
         </div>
       )}
-      {tab === "bookings" ? (
+      <div className="studio-section-heading"><h2 ref={sectionHeading} tabIndex={-1}>{({ overview: "Загрузка и расписание", bookings: "Заявки на съёмку", blocks: "Управление закрытым временем", audit: "История действий" })[tab]}</h2>{ready && tab === "bookings" && <button className="button" disabled={!visible.length || busy} onClick={() => downloadBookings(visible)}><Icon name="download" size={16} /> Скачать CSV</button>}</div>
+      {!ready ? <Loading text="Загружаем данные студии…" /> : tab === "overview" ? <StudioOverview revision={revision} onBooking={openBooking} onBlockTime={openBlockTime} onAuthError={() => setAuth(false)} /> : tab === "audit" ? <StudioAudit revision={revision} onAuthError={() => setAuth(false)} /> : tab === "bookings" ? (
         <>
           <div className="admin-filters">
             <label className="search-field">
@@ -247,19 +290,23 @@ export default function Admin({ locations }) {
               value={date}
               onChange={(e) => setDate(e.target.value)}
             />
-            {(filter || query || date) && (
+            <select aria-label="Площадка в заявках" value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)}><option value="">Все площадки</option>{locations.map((loc) => <option value={loc.id} key={loc.id}>{loc.name}</option>)}</select>
+            <select aria-label="Порядок заявок" value={sort} onChange={(e) => setSort(e.target.value)}><option value="newest">Сначала новые</option><option value="upcoming">По дате съёмки</option><option value="value">По стоимости аренды</option></select>
+            {(filter || query || date || locationFilter) && (
               <button
                 className="button"
                 onClick={() => {
                   setFilter("");
                   setQuery("");
                   setDate("");
+                  setLocationFilter("");
                 }}
               >
                 Сбросить
               </button>
             )}
           </div>
+          <div className="studio-results-meta"><span role="status">Показано {visible.length} из {bookings.length} заявок</span><span>CSV содержит выбранные заявки, без контактов и личных ссылок.</span></div>
           <div className="bookings-list">
             {!visible.length ? (
               <div className="empty">
@@ -464,6 +511,8 @@ function BookingRow({ booking: b, busy, onAction }) {
       </div>
       {b.comment && <p className="client-comment">{b.comment}</p>}
       {b.reason && <p className="muted">Причина: {b.reason}</p>}
+      {b.status === "pending" && b.expiresAt && <p className="booking-hold-note"><Icon name="clock" size={15} /> Удержание до {new Date(b.expiresAt).toLocaleString("ru-RU", { timeZone: "Asia/Almaty", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} по Астане</p>}
+      <Link className="booking-status-link" to={`/booking/${b.publicToken}`}>Открыть страницу заявки <Icon name="diagonal" size={14} /></Link>
       {["pending", "confirmed"].includes(b.status) && (
         <div className="row-controls">
           {b.status === "pending" && (
