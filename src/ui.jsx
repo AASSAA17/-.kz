@@ -52,6 +52,7 @@ export function Icon({ name, size = 20, ...props }) {
     spark: <path d="m12 2 2.8 7.2L22 12l-7.2 2.8L12 22l-2.8-7.2L2 12l7.2-2.8L12 2Z" />,
     download: <path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" />,
     plus: <path d="M12 5v14M5 12h14" />,
+    compare: <><rect x="3" y="4" width="7" height="16" rx="1.5" /><rect x="14" y="4" width="7" height="16" rx="1.5" /><path d="M6 9h1M6 13h1M17 9h1M17 13h1" /></>,
     menu: <path d="M4 6h16M4 12h16M4 18h16" />,
     left: <path d="m15 5-7 7 7 7" />,
     right: <path d="m9 5 7 7-7 7" />,

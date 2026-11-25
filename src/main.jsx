@@ -13,12 +13,15 @@ import Admin from "./Admin";
 import { Auth } from "./Auth";
 import Planner from "./Planner";
 import Director from "./Director";
+import Compare, { CompareTray } from "./Compare.jsx";
+import { comparisonIds, COMPARE_LIMIT } from "./comparison.mjs";
 import "./styles.css";
 import "./design.css";
 import "./planner.css";
 import "./cinema.css";
+import "./experience.css";
 
-function Header({ path }) {
+function Header({ path, compareCount }) {
   const [menu, setMenu] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
   useEffect(() => {
@@ -58,6 +61,9 @@ function Header({ path }) {
             if (path === "/planner" && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) event.preventDefault();
           }}>Планировщик</Link>
           <Link to="/director" className={path === "/director" ? "active" : ""} aria-current={path === "/director" ? "page" : undefined}>Режиссёрская</Link>
+          <Link to="/compare" className={path === "/compare" ? "active" : ""} aria-current={path === "/compare" ? "page" : undefined} onClick={(event) => {
+            if (path === "/compare" && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) event.preventDefault();
+          }}>Сравнение{compareCount > 0 && <span className="nav-count">{compareCount}</span>}</Link>
           <Link to={signedIn ? "/profile" : "/login"} className="mobile-registration">{signedIn ? "Мои заявки" : "Войти"}</Link>
         </nav>
         <div className="header-right">
@@ -97,8 +103,16 @@ function spacesLabel(count) {
   }[category];
 }
 
-function Home({ locations, error, retry }) {
+const shootFormats = [
+  { id: "portrait", title: "Портрет и истории", detail: "Мягкий свет и характер", image: "loft", matches: (loc) => loc.amenities?.includes("Естественный свет") },
+  { id: "brand", title: "Бренд и предметы", detail: "Чистый фон для вашей идеи", image: "cyclorama", matches: (loc) => loc.type === "Циклорама" },
+  { id: "lifestyle", title: "Lifestyle и семья", detail: "Зелень и живая атмосфера", image: "garden", matches: (loc) => loc.type === "Сад" || loc.type === "Лофт" },
+  { id: "video", title: "Клип и большая команда", detail: "Простор и фактуры", image: "hangar", matches: (loc) => loc.type === "Ангар" },
+];
+
+function Home({ locations, error, retry, selected, toggleCompare }) {
   const [filter, setFilter] = useState("Все локации");
+  const [format, setFormat] = useState("");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("default");
   const [heroType, setHeroType] = useState("Все локации");
@@ -124,6 +138,7 @@ function Home({ locations, error, retry }) {
     catch { /* Favorites remain available for this visit. */ }
   }
   function resetFilters() {
+    setFormat("");
     setFilter("Все локации");
     setHeroType("Все локации");
     setSearch("");
@@ -142,6 +157,7 @@ function Home({ locations, error, retry }) {
       const query = new URLSearchParams({ date: searchDate, duration: searchDuration });
       const result = searchDate ? await api("/locations/availability?" + query) : null;
       setAvailability(result);
+      setFormat("");
       setFilter(heroType);
       setSearch("");
       setSavedOnly(false);
@@ -181,6 +197,7 @@ function Home({ locations, error, retry }) {
       (!crew || l.capacity >= crew) &&
       (!budget || l.price * totalDuration <= budget) &&
       (!savedOnly || saved.includes(l.id)) &&
+      (!format || shootFormats.find((item) => item.id === format)?.matches(l)) &&
       `${l.name} ${l.description} ${l.type}`
         .toLowerCase()
         .includes(search.toLowerCase())
@@ -213,6 +230,17 @@ function Home({ locations, error, retry }) {
           {findError && <div className="discovery-error" role="alert">{findError}</div>}
         </div>
       </section>
+      <section className="shoot-formats section" aria-labelledby="formats-title">
+        <div className="formats-heading"><div><span className="eyebrow">Начните с идеи</span><h2 id="formats-title">Что будем снимать?</h2></div><p>Выберите формат — подскажем подходящие пространства.</p></div>
+        <div className="format-grid">{shootFormats.map((item, index) => <button key={item.id} type="button" aria-pressed={format === item.id} onClick={() => {
+          setFormat(format === item.id ? "" : item.id); setFilter("Все локации"); setHeroType("Все локации"); setSearch(""); setSavedOnly(false);
+          document.getElementById("locations")?.scrollIntoView();
+          resultsHeading.current?.focus({ preventScroll: true });
+        }}>
+          <img src={"/images/" + item.image + ".jpg"} alt="" loading="lazy" /><span className="format-number">0{index + 1}</span>
+          <span className="format-copy"><strong>{item.title}</strong><small>{item.detail}</small></span><span className="format-arrow"><Icon name={format === item.id ? "check" : "diagonal"} size={18} /></span>
+        </button>)}</div>
+      </section>
       <section id="locations" className="catalog section">
         <div className="section-heading">
           <div>
@@ -230,7 +258,7 @@ function Home({ locations, error, retry }) {
                 key={cat}
                 className={cat === filter ? "selected" : ""}
                 aria-pressed={cat === filter}
-                onClick={() => setFilter(cat)}
+                onClick={() => { setFilter(cat); setFormat(""); }}
               >
                 {cat}
               </button>
@@ -278,6 +306,8 @@ function Home({ locations, error, retry }) {
           </span>
           <span>{availability ? dateLabel(availability.date) + " · " + availability.duration + " ч" : "Цены за час · время Астаны"}</span>
         </div>
+        {format && <div className="format-active"><Icon name="camera" size={16} /><span>Формат: {shootFormats.find((item) => item.id === format)?.title}</span><button onClick={() => setFormat("")} aria-label="Убрать фильтр формата"><Icon name="close" size={16} /></button></div>}
+        <p className="compare-catalog-hint"><Icon name="compare" size={17} /> Выберите до трёх площадок, чтобы сравнить стоимость и удобства.</p>
         {savedOnly && favoritesForPlan.length > 0 && (
           <Link className="button catalog-plan" to={"/planner?" + plannerParams}>
             <Icon name="calendar" size={17} /> {favoritesForPlan.length === 1 ? "Расписание избранной локации" : `Сравнить избранное · ${favoritesForPlan.length} локации`} <Icon name="arrow" size={16} />
@@ -343,6 +373,9 @@ function Home({ locations, error, retry }) {
                   </div>
                 </div>
                 </Link>
+                <button className="compare-card-button" aria-pressed={selected.includes(loc.id)} disabled={!selected.includes(loc.id) && selected.length >= COMPARE_LIMIT} onClick={() => toggleCompare(loc.id)}>
+                  <Icon name={selected.includes(loc.id) ? "check" : "compare"} size={17} />{selected.includes(loc.id) ? "В сравнении" : "Сравнить площадку"}{!selected.includes(loc.id) && selected.length >= COMPARE_LIMIT && <span>Лимит 3</span>}
+                </button>
                 {availability && (
                   <div className="card-times">
                     <span>Свободное начало</span>
@@ -362,6 +395,16 @@ function Home({ locations, error, retry }) {
           Демонстрационный каталог MVP. Фотографии, цены и описания приведены
           для знакомства с сервисом.
         </p>
+      </section>
+      <section className="faq section" aria-labelledby="faq-title">
+        <div><span className="eyebrow">До первого кадра</span><h2 id="faq-title">Хорошие вопросы.<br /><em>Понятные ответы.</em></h2><p>Всё, что нужно знать перед заявкой.</p><Link className="text-link" to="/planner">Перейти к расписанию <Icon name="arrow" size={17} /></Link></div>
+        <div className="faq-items">{[
+          ["Как понять, сколько стоит вся съёмка?", "В сравнении укажите длительность: стоимость аренды пересчитается для каждой площадки. Там же можно задать общий бюджет и размер команды. Цена на участника — справочный расчёт, разделение оплаты на сайте не предусмотрено."],
+          ["Свободное время одинаковое у всех площадок?", "У каждой площадки своё расписание. В планировщике можно выбрать до трёх локаций и включить «Только общие слоты», чтобы увидеть время, которое подходит всем выбранным вариантам."],
+          ["Нужно ли платить при оформлении заявки?", "Оплата на сайте не принимается. После отправки заявка ожидает подтверждения администратора и удерживает интервал на два рабочих часа студии. Рабочее время — с 09:00 до 21:00 по Астане."],
+          ["Можно ли сохранить подборку для команды?", "Да. Добавьте площадки в сравнение и нажмите «Поделиться сравнением». Ссылка сохранит площадки, длительность, размер команды, бюджет и выбранную дату. В «Режиссёрской» можно дополнительно скачать бриф и шот-лист."],
+          ["Это реальные предложения студий?", "Сейчас сайт работает как учебный MVP: названия, цены и характеристики площадок подготовлены для демонстрации. Они позволяют проверить сценарий подбора и бронирования."],
+        ].map(([question, answer]) => <details key={question} name="booking-questions"><summary>{question}<Icon name="plus" size={19} /></summary><p>{answer}</p></details>)}</div>
       </section>
       <section className="director-callout section" aria-labelledby="director-callout-title">
         <img src="/images/rooftop.jpg" alt="" loading="lazy" />
@@ -431,7 +474,7 @@ function Home({ locations, error, retry }) {
   );
 }
 
-function LocationDetail({ location }) {
+function LocationDetail({ location, selected, toggleCompare }) {
   const params = new URLSearchParams(window.location.search);
   const requestedDate = params.get("date") || "";
   const parsedDate = new Date(requestedDate + "T00:00:00Z");
@@ -548,6 +591,9 @@ function LocationDetail({ location }) {
             <Icon name="pin" size={17} />
             {location.address || "Астана · демонстрационная локация"}
           </p>
+          <button className="button detail-compare" aria-pressed={selected.includes(location.id)} disabled={!selected.includes(location.id) && selected.length >= COMPARE_LIMIT} onClick={() => toggleCompare(location.id)}>
+            <Icon name={selected.includes(location.id) ? "check" : "compare"} size={17} />{selected.includes(location.id) ? "Площадка в сравнении" : selected.length >= COMPARE_LIMIT ? "В сравнении уже 3 площадки" : "Добавить к сравнению"}
+          </button>
         </div>
       </div>
       <div className="detail-grid">
@@ -945,6 +991,17 @@ function decodePathSegment(value) {
 }
 function App() {
   const [path, setPath] = useState(window.location.pathname);
+  const [selected, setSelected] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (window.location.pathname === "/compare" && params.has("locations")) return comparisonIds(params.get("locations"));
+    try { return comparisonIds(JSON.parse(localStorage.getItem("semka-compare-locations"))); } catch { return []; }
+  });
+  function toggleCompare(id) {
+    setSelected((previous) => previous.includes(id) ? previous.filter((value) => value !== id) : previous.length < COMPARE_LIMIT ? [...previous, id] : previous);
+  }
+  useEffect(() => {
+    try { localStorage.setItem("semka-compare-locations", JSON.stringify(selected)); } catch { /* Selection stays available for this visit. */ }
+  }, [selected]);
   const [locations, setLocations] = useState([]);
   const [error, setError] = useState("");
   async function load() {
@@ -952,6 +1009,7 @@ function App() {
     try {
       const d = await api("/locations");
       setLocations(d.locations);
+      setSelected((previous) => previous.filter((id) => d.locations.some((loc) => loc.id === id)));
     } catch (e) {
       setError(e.message);
     }
@@ -960,6 +1018,8 @@ function App() {
     load();
     const onPath = () => {
       setPath(window.location.pathname);
+      const params = new URLSearchParams(window.location.search);
+      if (window.location.pathname === "/compare" && params.has("locations")) setSelected(comparisonIds(params.get("locations")));
       if (window.location.hash)
         setTimeout(
           () =>
@@ -987,7 +1047,7 @@ function App() {
         <span className="site-intro-mark"><Icon name="camera" size={28} /></span>
         <span>съёмка<span className="brand-dot">.kz</span></span>
       </div>
-      <Header path={path} />
+      <Header path={path} compareCount={selected.filter((id) => locations.some((loc) => loc.id === id)).length} />
       <main id="main">
         {["/login", "/register", "/verify-phone", "/profile"].includes(path) ? (<Auth path={path} />) : path === "/admin" ? (
           <Admin locations={locations} />
@@ -998,6 +1058,8 @@ function App() {
             <LocationDetail
               key={loc.id}
               location={loc}
+              selected={selected}
+              toggleCompare={toggleCompare}
             />
           ) : error ? (
             <div className="section">
@@ -1015,7 +1077,9 @@ function App() {
             <Loading />
           )
         ) : path === "/" ? (
-          <Home locations={locations} error={error} retry={load} />
+          <Home locations={locations} error={error} retry={load} selected={selected} toggleCompare={toggleCompare} />
+        ) : path === "/compare" ? (
+          <Compare locations={locations} error={error} retry={load} selected={selected} toggle={toggleCompare} />
         ) : path === "/planner" ? (
           <Planner locations={locations} error={error} retry={load} />
         ) : path === "/director" ? (
@@ -1030,6 +1094,7 @@ function App() {
           </div>
         )}
       </main>
+      {(path === "/" || detail) && <CompareTray locations={locations} selected={selected} toggle={toggleCompare} />}
       <Footer />
     </>
   );
