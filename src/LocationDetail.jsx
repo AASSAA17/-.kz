@@ -264,7 +264,7 @@ export default function LocationDetail({ location, selected, toggleCompare }) {
               Посмотреть свободное время на неделю <Icon name="arrow" size={16} />
             </Link>
           </div>
-          <div className="detail-day-callout"><Icon name="checklist" size={29} /><div><h3>Чтобы всё успеть на площадке.</h3><p>Составьте тайминг, соберите шот-лист и проверьте подготовку в «Режиссёрской».</p><Link to={"/director?" + new URLSearchParams({ date, duration, ...(time ? { time } : {}), ...linkedBrief })} className="text-link">Подготовить съёмочный день <Icon name="arrow" size={16} /></Link></div></div>
+          <div className="detail-day-callout"><Icon name="checklist" size={29} /><div><h3>Чтобы всё успеть на площадке.</h3><p>Составьте тайминг, соберите шот-лист и проверьте подготовку в «Режиссёрской».</p><Link to={"/director?" + new URLSearchParams({ date, duration, location: location.id, ...(time ? { time } : {}), ...linkedBrief })} className="text-link">Подготовить съёмочный день <Icon name="arrow" size={16} /></Link></div></div>
         </div>
         <aside className="booking-panel" id="booking" ref={bookingPanel} tabIndex={-1}>
           <div className="booking-price">

@@ -115,7 +115,7 @@ export default function BookingRoom({ token, locations }) {
   const active = booking && ["pending", "confirmed"].includes(booking.status);
   const planDate = booking?.date >= astanaDate() && booking?.date <= astanaDate(90) ? booking.date : astanaDate(1);
   const planQuery = booking ? new URLSearchParams({ date: planDate, duration: String(booking.duration), locations: booking.locationId }).toString() : "";
-  const directorQuery = booking ? new URLSearchParams({ date: planDate, duration: String(booking.duration), time: booking.startTime }).toString() : "";
+  const directorQuery = booking ? new URLSearchParams({ date: planDate, duration: String(booking.duration), time: booking.startTime, location: booking.locationId }).toString() : "";
   return <section className="booking-room section">
     <div className="shoot-topline"><Link to="/#locations" className="back-link"><Icon name="left" size={16} /> К локациям</Link><span><Icon name="lock" size={14} /> Личное пространство съёмки</span></div>
     {!booking ? <div className="shoot-loading"><span className="eyebrow">ВАША СЪЁМКА</span><h1>{error ? "Не удалось открыть заявку" : "Собираем детали съёмки…"}</h1><ErrorBox>{error}</ErrorBox>{!error && <Loading />}<button className="button" disabled={busy} onClick={() => refresh()}>{busy ? "Проверяем…" : "Попробовать ещё раз"}</button></div> : <>

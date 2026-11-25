@@ -10,7 +10,6 @@ import {
 import { Icon, Link, ErrorBox, Loading } from "./ui";
 import { Auth } from "./Auth";
 import Planner from "./Planner";
-import Director from "./Director";
 import Compare, { CompareTray } from "./Compare.jsx";
 import Discovery from "./Discovery";
 import RecentSpaces from "./RecentSpaces";
@@ -26,6 +25,7 @@ import "./continuity.css";
 const Admin = React.lazy(() => import("./Admin.jsx"));
 const BookingRoom = React.lazy(() => import("./BookingRoom.jsx"));
 const LocationDetail = React.lazy(() => import("./LocationDetail.jsx"));
+const Director = React.lazy(() => import("./Director.jsx"));
 
 function Header({ path, compareCount }) {
   const [menu, setMenu] = useState(false);
@@ -592,7 +592,7 @@ function App() {
         ) : path === "/planner" ? (
           <Planner locations={locations} error={error} retry={load} />
         ) : path === "/director" ? (
-          <Director locations={locations} error={error} retry={load} />
+          <React.Suspense fallback={<Loading text="Открываем Режиссёрскую…" />}><Director locations={locations} error={error} retry={load} /></React.Suspense>
         ) : (
           <div className="empty">
             <h1>Этого кадра ещё нет</h1>
