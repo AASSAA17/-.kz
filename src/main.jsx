@@ -8,7 +8,7 @@ import {
   navigate,
   locationImage,
 } from "./lib";
-import { Icon, Link, ErrorBox, Loading, Status } from "./ui";
+import { Icon, Link, ErrorBox, Loading } from "./ui";
 import { Auth } from "./Auth";
 import Planner from "./Planner";
 import Director from "./Director";
@@ -27,6 +27,7 @@ import "./studio.css";
 import "./continuity.css";
 
 const Admin = React.lazy(() => import("./Admin.jsx"));
+const BookingRoom = React.lazy(() => import("./BookingRoom.jsx"));
 
 function Header({ path, compareCount }) {
   const [menu, setMenu] = useState(false);
@@ -888,136 +889,6 @@ function LocationDetail({ location, selected, toggleCompare }) {
   );
 }
 
-function BookingStatus({ token }) {
-  const [booking, setBooking] = useState(null);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
-  async function refresh() {
-    setBusy(true);
-    try {
-      const d = await api(`/bookings/${encodeURIComponent(token)}`);
-      setBooking(d.booking);
-      setError("");
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  useEffect(() => {
-    refresh();
-    const id = setInterval(refresh, 30000);
-    return () => clearInterval(id);
-  }, [token]);
-  return (
-    <section className="status-page section">
-      <Link to="/" className="back-link">
-        ← На главную
-      </Link>
-      <div className="status-card">
-        <div className="success-icon">
-          <Icon
-            name={booking?.status === "confirmed" ? "check" : "calendar"}
-            size={32}
-          />
-        </div>
-        <div className="eyebrow">ВАША СЪЁМКА</div>
-        <h1>
-          {booking?.status === "confirmed"
-            ? "Увидимся на площадке!"
-            : "Всё о вашей заявке"}
-        </h1>
-        <ErrorBox>{error}</ErrorBox>
-        {!booking && !error ? (
-          <Loading />
-        ) : (
-          booking && (
-            <>
-              <Status value={booking.status} />
-              <p className="status-explanation">
-                {booking.status === "pending"
-                  ? "Заявка отправлена. Студия проверит её и подтвердит время. Сохраните эту страницу: здесь появится решение."
-                  : booking.status === "confirmed"
-                    ? "Студия подтвердила выбранное время. Детали съёмки и оплату согласуйте с администратором."
-                    : booking.status === "expired"
-                      ? "Время ожидания подтверждения истекло. Интервал снова доступен для бронирования."
-                      : booking.reason ||
-                        "Эта заявка больше не удерживает время. Вы можете выбрать другой интервал."}
-              </p>
-              <div className="receipt">
-                <h3>{booking.locationName}</h3>
-                <dl>
-                  <div>
-                    <dt>Дата</dt>
-                    <dd>{dateLabel(booking.date)}</dd>
-                  </div>
-                  <div>
-                    <dt>Время Астаны</dt>
-                    <dd>
-                      {booking.startTime} — {booking.endTime}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Длительность</dt>
-                    <dd>{booking.duration} ч.</dd>
-                  </div>
-                  <div className="receipt-total">
-                    <dt>Стоимость</dt>
-                    <dd>{money(booking.totalPrice)}</dd>
-                  </div>
-                </dl>
-                <small>Заявка № {booking.id}</small>
-              </div>
-              {booking.status === "pending" && booking.expiresAt && (
-                <p className="panel-note">
-                  Удержание до{" "}
-                  {new Date(booking.expiresAt).toLocaleString("ru-RU", {
-                    timeZone: "Asia/Almaty",
-                    day: "numeric",
-                    month: "long",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}{" "}
-                  по Астане.
-                </p>
-              )}
-              {booking.status === "confirmed" && (
-                <a className="button full calendar-download" href={"/api/bookings/" + encodeURIComponent(token) + "/calendar.ics"}>
-                  <Icon name="calendar" /> Добавить в календарь
-                </a>
-              )}
-              <button
-                className="button primary full"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(window.location.href);
-                    setCopied(true);
-                  } catch {
-                    setError("Скопируйте ссылку из адресной строки браузера.");
-                  }
-                }}
-              >
-                {copied ? "Ссылка скопирована" : "Скопировать ссылку на заявку"}
-                <Icon name="diagonal" />
-              </button>
-              <p className="panel-note">
-                Ссылка личная: любой, у кого она есть, сможет увидеть статус
-                этой заявки.
-              </p>
-            </>
-          )
-        )}
-        <button className="button full" disabled={busy} onClick={refresh}>
-          {busy ? "Обновляем…" : "Обновить статус"}
-        </button>
-        <Link to="/#locations" className="text-link">
-          Вернуться к локациям <Icon name="arrow" size={16} />
-        </Link>
-      </div>
-    </section>
-  );
-}
 function decodePathSegment(value) {
   try {
     return decodeURIComponent(value);
@@ -1092,7 +963,7 @@ function App() {
         {["/login", "/register", "/verify-phone", "/profile"].includes(path) ? (<Auth path={path} />) : path === "/admin" ? (
           <React.Suspense fallback={<Loading text="Открываем кабинет студии…" />}><Admin locations={locations} /></React.Suspense>
         ) : status ? (
-          <BookingStatus key={status[1]} token={status[1]} />
+          <React.Suspense fallback={<Loading text="Открываем вашу съёмку…" />}><BookingRoom key={status[1]} token={status[1]} locations={locations} /></React.Suspense>
         ) : detail ? (
           loc ? (
             <LocationDetail

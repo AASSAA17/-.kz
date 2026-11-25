@@ -146,6 +146,28 @@ test("PostgreSQL: independent instances share durable, race-safe inventory", {
     assert.equal(slots.find((slot) => slot.time === "15:00").state, "blocked");
   });
 
+  await t.test("client withdrawal races safely with admin confirmation and repeated retries across instances", async () => {
+    const cookie = await a.login();
+    for (const date of ["2026-10-27", "2026-10-28", "2026-10-29"]) {
+      const held = (await a.book(input({ date }))).data.booking;
+      const results = await Promise.all([
+        a.api(`/api/admin/bookings/${held.id}`, { method: "PATCH", cookie, body: { status: "confirmed" } }),
+        b.api(`/api/bookings/${held.publicToken}/cancel`, { method: "POST", body: { confirm: true } }),
+      ]);
+      assert.deepEqual(results.map((result) => result.status).sort(), [200, 409]);
+      const actual = (await b.api(`/api/bookings/${held.publicToken}`)).data.booking;
+      assert.ok(["confirmed", "cancelled"].includes(actual.status));
+      const events = await a.app.db.prepare("SELECT COUNT(*) AS count FROM audit WHERE entity_id=? AND action IN ('pending→confirmed','pending→cancelled')").get(held.id);
+      assert.equal(Number(events.count), 1);
+    }
+    const held = (await a.book(input({ date: "2026-10-30" }))).data.booking;
+    const results = await Promise.all(Array.from({ length: 6 }, (_, index) => [a, b][index % 2].api(`/api/bookings/${held.publicToken}/cancel`, { method: "POST", body: { confirm: true } })));
+    for (const result of results) assert.equal(result.status, 200);
+    const events = await b.app.db.prepare("SELECT COUNT(*) AS count FROM audit WHERE entity_id=? AND action='pending→cancelled'").get(held.id);
+    assert.equal(Number(events.count), 1);
+    assert.equal((await b.book(input({ date: "2026-10-30" }))).status, 201);
+  });
+
   await t.test("one idempotency key cannot concurrently create different non-overlapping bookings", async () => {
     const key = randomUUID();
     const marker = "PG simultaneous changed payload";

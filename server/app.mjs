@@ -707,6 +707,29 @@ export async function createApp({
         booking: publicBooking(result.booking),
       });
     }
+    const publicCancel = path.match(/^\/api\/bookings\/([a-f0-9]{48})\/cancel$/);
+    if (method === "POST" && publicCancel) {
+      const body = await jsonBody(req);
+      if (body.confirm !== true)
+        fail(400, "Подтвердите, что хотите отозвать заявку.", "CONFIRMATION_REQUIRED");
+      const target = await db.prepare("SELECT id,location_id,date FROM bookings WHERE public_token=?").get(publicCancel[1]);
+      if (!target) fail(404, "Заявка не найдена. Проверьте ссылку.", "BOOKING_NOT_FOUND");
+      const booking = await db.transaction(async (tx) => {
+        const at = now();
+        await expire(tx, target.location_id, target.date, at);
+        const row = await tx.prepare("SELECT * FROM bookings WHERE id=?").get(target.id);
+        // Re-read under the same inventory lock used by admin confirmation.
+        // Returning other states also commits any hold expiration above.
+        if (row.status !== "pending") return row;
+        const reason = "Заявка отозвана клиентом до подтверждения";
+        await tx.prepare("UPDATE bookings SET status='cancelled',reason=?,updated_at=? WHERE id=?").run(reason, iso(at), row.id);
+        await audit(tx, row.id, "pending→cancelled", reason, at);
+        return tx.prepare("SELECT * FROM bookings WHERE id=?").get(row.id);
+      }, [inventoryKey(target.location_id, target.date)]);
+      if (booking.status !== "cancelled")
+        fail(409, "Отозвать можно только ожидающую заявку. Обновите статус; подтверждённую съёмку изменяет администратор.", "BOOKING_NOT_PENDING");
+      return send(res, 200, { booking: publicBooking(booking) });
+    }
     const publicRead = path.match(/^\/api\/bookings\/([a-f0-9]{48})(\/calendar\.ics)?$/);
     if (method === "GET" && publicRead) {
       let booking = await db
