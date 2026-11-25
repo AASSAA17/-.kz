@@ -16,6 +16,8 @@ import Director from "./Director";
 import Compare, { CompareTray } from "./Compare.jsx";
 import Discovery from "./Discovery";
 import PhotoViewer from "./PhotoViewer";
+import RecentSpaces from "./RecentSpaces";
+import { rememberVisit, rememberChoice, forgetChoice } from "./recent.mjs";
 import { comparisonIds, comparisonSettings, COMPARE_LIMIT } from "./comparison.mjs";
 import "./styles.css";
 import "./design.css";
@@ -23,6 +25,7 @@ import "./planner.css";
 import "./cinema.css";
 import "./experience.css";
 import "./studio.css";
+import "./continuity.css";
 
 function Header({ path, compareCount }) {
   const [menu, setMenu] = useState(false);
@@ -237,6 +240,7 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
           {findError && <div className="discovery-error" role="alert">{findError}</div>}
         </div>
       </section>
+      <RecentSpaces locations={locations} />
       <section className="shoot-formats section" aria-labelledby="formats-title">
         <div className="formats-heading"><div><span className="eyebrow">Начните с идеи</span><h2 id="formats-title">Что будем снимать?</h2></div><p>Выберите формат — подскажем подходящие пространства.</p></div>
         <div className="format-grid">{shootFormats.map((item, index) => <button key={item.id} type="button" aria-pressed={format === item.id} onClick={() => {
@@ -512,6 +516,11 @@ function LocationDetail({ location, selected, toggleCompare }) {
   const [consent, setConsent] = useState(false);
   const request = useRef({ signature: "", key: "" });
   const preferredTime = useRef(dateFromLink ? params.get("time") : null);
+  const bookingPanel = useRef(null);
+  useEffect(() => { rememberVisit(location.id); }, [location.id]);
+  useEffect(() => {
+    if (time && !loading && !error) rememberChoice({ id: location.id, date, duration, time, ...linkedBrief });
+  }, [location.id, date, duration, time, loading, error]);
   useEffect(() => {
     const controller = new AbortController();
     setLoading(Boolean(date));
@@ -532,8 +541,10 @@ function LocationDetail({ location, selected, toggleCompare }) {
         preferredTime.current = null;
         if (d.slots.some((slot) => slot.time === preferred && slot.available))
           setTime(preferred);
-        else if (preferred)
+        else if (preferred) {
           setSubmitError("Выбранное время больше недоступно. Выберите другой интервал.");
+          forgetChoice(location.id, { date, duration, time: preferred });
+        }
       })
       .catch((e) => {
         if (!controller.signal.aborted) {
@@ -578,10 +589,12 @@ function LocationDetail({ location, selected, toggleCompare }) {
         headers: { "Idempotency-Key": request.current.key },
         body: signature,
       });
+      forgetChoice(location.id);
       navigate(`/booking/${d.booking.publicToken}`);
     } catch (e) {
       setSubmitError(e.message);
       if (e.status === 409) {
+        forgetChoice(location.id);
         setStep(1);
         setRefresh((v) => v + 1);
       }
@@ -610,8 +623,9 @@ function LocationDetail({ location, selected, toggleCompare }) {
           </button>
         </div>
       </div>
+      <nav className="detail-section-nav" aria-label="О площадке"><a href="#space">Пространство</a><a href="#amenities">Удобства</a><a href="#booking">Дата и время <Icon name="arrow" size={14} /></a>{selected.includes(location.id) && <Link to="/compare"><Icon name="compare" size={14} /> Открыть сравнение</Link>}</nav>
       <div className="detail-grid">
-        <div>
+        <div id="space">
           <PhotoViewer src={locationImage(location)} name={location.name} />
           <div className="detail-specs">
             <span>
@@ -629,7 +643,7 @@ function LocationDetail({ location, selected, toggleCompare }) {
           </div>
           <h2 className="small-heading">Характер пространства</h2>
           <p className="detail-description">{location.description}</p>
-          <h3>Всё для вашего кадра</h3>
+          <h3 id="amenities">Всё для вашего кадра</h3>
           <div className="amenities">
             {location.amenities?.map((a) => (
               <span key={a}>
@@ -655,7 +669,7 @@ function LocationDetail({ location, selected, toggleCompare }) {
           </div>
           <div className="detail-day-callout"><Icon name="checklist" size={29} /><div><h3>Чтобы всё успеть на площадке.</h3><p>Составьте тайминг, соберите шот-лист и проверьте подготовку в «Режиссёрской».</p><Link to={"/director?" + new URLSearchParams({ date, duration, ...(time ? { time } : {}), ...linkedBrief })} className="text-link">Подготовить съёмочный день <Icon name="arrow" size={16} /></Link></div></div>
         </div>
-        <aside className="booking-panel">
+        <aside className="booking-panel" id="booking" ref={bookingPanel} tabIndex={-1}>
           <div className="booking-price">
             <b>{money(location.price)}</b>
             <span>/ час</span>
@@ -864,6 +878,11 @@ function LocationDetail({ location, selected, toggleCompare }) {
           </form>
         </aside>
       </div>
+      <div className="mobile-booking-bar"><div><strong>{money(location.price * duration)}</strong><span>{duration} ч · {time ? `${time} — ${end}` : "Выберите начало съёмки"}</span></div><button className="button primary" disabled={submitting} onClick={() => {
+        if (time && !loading && !error) setStep(2);
+        bookingPanel.current?.focus({ preventScroll: true });
+        bookingPanel.current?.scrollIntoView({ block: "start" });
+      }}>{submitting ? "Отправляем…" : time && !loading ? "К заявке" : "Выбрать время"}<Icon name="arrow" size={16} /></button></div>
     </div>
   );
 }

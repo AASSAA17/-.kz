@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
-import { shootScenes } from "../shared/discovery.mjs";
-import { comparisonSettings, COMPARE_LIMIT } from "./comparison.mjs";
-import { api, astanaDate, dateLabel, locationImage, money } from "./lib";
+import { shootScenes, startPeriods } from "../shared/discovery.mjs";
+import { comparisonSettings } from "./comparison.mjs";
+import { api, astanaDate, dateLabel, money } from "./lib";
 import { ErrorBox, Icon, Link, Loading } from "./ui";
+import DiscoveryResult from "./DiscoveryResult";
 
 function initialCriteria(locations) {
   const params = new URLSearchParams(window.location.search);
@@ -12,6 +13,8 @@ function initialCriteria(locations) {
     ...values,
     date: values.date || astanaDate(1),
     budget: String(values.budget || ""),
+    days: /^[1-7]$/.test(params.get("days") || "") ? Number(params.get("days")) : 1,
+    period: startPeriods.some((item) => item.id === params.get("period")) ? params.get("period") : "any",
     scene: shootScenes.some((item) => item.id === params.get("scene")) ? params.get("scene") : "portrait",
     amenities: [...new Set(params.getAll("amenity"))].filter((name) => known.has(name)),
   };
@@ -37,7 +40,7 @@ function Finder({ locations, selected, toggleCompare }) {
   const heading = useRef(null);
   const scene = shootScenes.find((item) => item.id === criteria.scene);
   const amenities = [...new Set(locations.flatMap((loc) => loc.amenities))];
-  const query = new URLSearchParams({ scene: criteria.scene, date: criteria.date, duration: criteria.duration, crew: criteria.crew, budget: criteria.budget || 0 });
+  const query = new URLSearchParams({ scene: criteria.scene, date: criteria.date, duration: criteria.duration, crew: criteria.crew, budget: criteria.budget || 0, days: criteria.days, period: criteria.period });
   criteria.amenities.forEach((name) => query.append("amenity", name));
   const queryString = query.toString();
   const current = response?.query === queryString && response.refresh === refresh ? response : null;
@@ -70,11 +73,6 @@ function Finder({ locations, selected, toggleCompare }) {
     heading.current?.focus({ preventScroll: true });
     heading.current?.scrollIntoView({ block: "start" });
   }
-  function detailPath(id, time) {
-    const params = new URLSearchParams({ date: criteria.date, duration: criteria.duration, crew: criteria.crew, budget: criteria.budget || 0, scene: criteria.scene });
-    if (time) params.set("time", time);
-    return `/locations/${id}?${params}`;
-  }
 
   return <div className="finder section">
     <header className="finder-heading">
@@ -99,24 +97,21 @@ function Finder({ locations, selected, toggleCompare }) {
         <label><span><Icon name="users" size={17} /> Участников</span><select aria-label="Участников" value={criteria.crew} onChange={(e) => update("crew", Number(e.target.value))}>{Array.from({ length: 25 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n} чел.</option>)}</select><small>Вся команда, модели и гости</small></label>
         <label><span><Icon name="wallet" size={17} /> Бюджет всей аренды, ₸</span><input aria-label="Бюджет всей аренды" type="number" min={0} max={9999999} step={1} placeholder="Без ограничения" value={criteria.budget} onChange={(e) => update("budget", e.target.value)} /><small>{criteria.budget && validBudget ? `До ${money(Math.floor(Number(criteria.budget) / criteria.duration))} в час` : "Пустое поле — без ограничения"}</small></label>
       </div>
+      <div className="finder-flexibility">
+        <fieldset><legend>Насколько свободны ваши даты?</legend><div className="flex-date-options">{[{ days: 1, title: "Точная дата", text: "Только выбранный день" }, { days: 3, title: "В течение 3 дней", text: "Найдём ближайшее время" }, { days: 7, title: "В течение недели", text: "Больше вариантов для идеи" }].map((item) => <button key={item.days} type="button" aria-pressed={criteria.days === item.days} onClick={() => update("days", item.days)}><span>{item.days === 1 ? <Icon name="calendar" size={20} /> : <Icon name="spark" size={20} />}</span><strong>{item.title}</strong><small>{item.text}</small></button>)}</div><p>Поиск начинается с выбранной даты и идёт вперёд, в пределах 90 дней.</p></fieldset>
+        <fieldset><legend>Когда удобно начать?</legend><div className="flex-period-options">{startPeriods.map((item) => <button key={item.id} type="button" aria-pressed={criteria.period === item.id} onClick={() => update("period", item.id)}><Icon name={item.icon} size={18} /><strong>{item.label}</strong><small>{item.hint}</small></button>)}</div><p>Утро — начало до 12:00, день — до 17:00. Завершение аренды может быть позже выбранного периода, до закрытия студии.</p></fieldset>
+      </div>
       <fieldset className="finder-amenities"><legend>Что обязательно должно быть?</legend><p>Покажем только площадки со всеми выбранными удобствами.</p><div>{amenities.map((name) => <label key={name}><input type="checkbox" checked={criteria.amenities.includes(name)} onChange={(e) => update("amenities", e.target.checked ? [...criteria.amenities, name] : criteria.amenities.filter((item) => item !== name))} /><span>{name}</span></label>)}</div></fieldset>
       <div className="finder-stage-footer"><button type="button" className="text-link" onClick={() => go(1)}><Icon name="left" size={17} /> Изменить идею</button><button className="button primary" type="submit">Найти подходящее <Icon name="search" size={18} /></button></div>
     </form>}
 
     {step === 3 && <section className="finder-results" aria-labelledby="finder-result-title">
-      <div className="finder-result-heading"><div><span className="eyebrow">03 / Ваша подборка</span><h2 id="finder-result-title">Место для вашей идеи.</h2><p>{scene.short} · {validDate ? dateLabel(criteria.date) : "Уточните дату"} · {criteria.duration} ч · {criteria.crew} чел.{criteria.budget && validBudget ? ` · до ${money(Number(criteria.budget))}` : ""}</p></div><button className="button" onClick={() => go(2)}><Icon name="sliders" size={17} /> Изменить условия</button></div>
-      {!valid ? <ErrorBox>Проверьте дату и бюджет на шаге «Условия».</ErrorBox> : !current ? <div className="finder-loading"><Loading text="Сверяем условия и свободное время…" /><div className="finder-skeleton" aria-hidden="true" /></div> : current.error ? <div className="finder-stage"><ErrorBox>{current.error}</ErrorBox><button className="button" onClick={() => setRefresh((n) => n + 1)}>Повторить поиск</button></div> : !data.locations.length ? <div className="finder-no-results"><Icon name="search" size={38} /><h3>Точного совпадения пока нет.</h3><p>На выбранную дату нет свободных площадок, которые отвечают всем условиям. Попробуйте другую дату, увеличьте бюджет или уберите часть обязательных удобств.</p><button className="button primary" onClick={() => go(2)}>Скорректировать условия <Icon name="arrow" size={18} /></button><Link to="/planner" className="text-link">Посмотреть расписание на неделю</Link></div> : <>
+      <div className="finder-result-heading"><div><span className="eyebrow">03 / Ваша подборка</span><h2 id="finder-result-title">Место для вашей идеи.</h2><p>{scene.short} · {criteria.days > 1 ? "с " : ""}{validDate ? dateLabel(criteria.date) : "Уточните дату"}{criteria.days > 1 ? ` · период ${data?.days.length || criteria.days} дн.` : ""} · {criteria.duration} ч · {criteria.crew} чел.{criteria.budget && validBudget ? ` · до ${money(Number(criteria.budget))}` : ""}{criteria.period !== "any" ? ` · ${startPeriods.find((item) => item.id === criteria.period).label.toLowerCase()}` : ""}</p></div><button className="button" onClick={() => go(2)}><Icon name="sliders" size={17} /> Изменить условия</button></div>
+      {!valid ? <ErrorBox>Проверьте дату и бюджет на шаге «Условия».</ErrorBox> : !current ? <div className="finder-loading"><Loading text="Сверяем условия и свободное время…" /><div className="finder-skeleton" aria-hidden="true" /></div> : current.error ? <div className="finder-stage"><ErrorBox>{current.error}</ErrorBox><button className="button" onClick={() => setRefresh((n) => n + 1)}>Повторить поиск</button></div> : !data.locations.length ? <div className="finder-no-results"><Icon name="search" size={38} /><h3>Точного совпадения пока нет.</h3><p>За выбранный период нет свободных площадок, которые отвечают всем условиям. Попробуйте другую дату, увеличьте бюджет или уберите часть обязательных удобств.</p><button className="button primary" onClick={() => go(2)}>Скорректировать условия <Icon name="arrow" size={18} /></button><Link to="/planner" className="text-link">Посмотреть расписание на неделю</Link></div> : <>
         <div className="finder-result-bar"><span><Icon name="check" size={16} /> Найдено: {data.locations.length} из {data.catalogCount}</span><button onClick={async () => { try { await navigator.clipboard.writeText(window.location.origin + path); setShare(path); } catch { setShare("manual:" + path); } }}><Icon name="share" size={16} />{share === path ? "Ссылка скопирована" : "Поделиться подборкой"}</button></div>
         {share === "manual:" + path && <label className="compare-share">Скопируйте ссылку<input readOnly value={window.location.origin + path} onFocus={(e) => e.target.select()} /></label>}
-        <div className="finder-result-list">{data.locations.map((loc, index) => <article key={loc.id} className={index === 0 ? "finder-result featured" : "finder-result"}>
-          <Link className="finder-result-photo" to={detailPath(loc.id)}><img src={locationImage(loc)} alt={loc.name} loading="lazy" /><span>{String(index + 1).padStart(2, "0")} / {loc.type}</span></Link>
-          <div className="finder-result-body"><div className="finder-result-top"><div>{index === 0 && loc.matchedPreferences.length > 0 && <span className="finder-recommendation">Больше совпадений со сценарием</span>}<h3><Link to={detailPath(loc.id)}>{loc.name}</Link></h3></div><div className="finder-result-price"><strong>{money(loc.total)}</strong><small>за {criteria.duration} ч · {money(loc.price)} / час</small></div></div>
-            <p>{loc.shortDescription}</p><div className="finder-reasons">{loc.matchedPreferences.map((name) => <span key={name}><Icon name="check" size={13} />{name}</span>)}<span><Icon name="users" size={13} />До {loc.capacity} чел.</span></div>
-            <div className="finder-result-times"><span>Свободное начало · {criteria.duration} ч</span><div>{loc.times.slice(0, 5).map((time) => <Link key={time} to={detailPath(loc.id, time)} aria-label={`${loc.name}: ${time}, ${criteria.duration} ч`}>{time}</Link>)}{loc.times.length > 5 && <Link to={detailPath(loc.id)}>Ещё {loc.times.length - 5}</Link>}</div></div>
-            <div className="finder-result-actions"><Link to={detailPath(loc.id)} className="text-link">Выбрать время <Icon name="arrow" size={16} /></Link><button aria-pressed={selected.includes(loc.id)} disabled={!selected.includes(loc.id) && selected.length >= COMPARE_LIMIT} onClick={() => toggleCompare(loc.id)}><Icon name={selected.includes(loc.id) ? "check" : "compare"} size={16} />{selected.includes(loc.id) ? "В сравнении" : "К сравнению"}</button></div>
-          </div>
-        </article>)}</div>
-        <div className="finder-method"><Icon name="sliders" size={20} /><p><strong>Почему именно эти площадки?</strong> Сначала проверяем вместимость, бюджет, обязательные удобства и свободное время. Затем ставим выше площадки с характеристиками для выбранного формата. При равном совпадении — сначала более доступные. Свободное время повторно проверяется при отправке заявки.</p></div>
+        <div className="finder-result-list">{data.locations.map((loc, index) => <DiscoveryResult key={`${queryString}:${loc.id}`} loc={loc} index={index} criteria={criteria} selected={selected} toggleCompare={toggleCompare} />)}</div>
+        <div className="finder-method"><Icon name="sliders" size={20} /><p><strong>Почему именно эти площадки?</strong> Проверяем вместимость, бюджет, обязательные удобства и свободное время. В гибком поиске сначала показываем ближайшую свободную дату, затем совпадения с форматом и более доступную цену. Свободное время повторно проверяется при отправке заявки.</p></div>
         <button className="button finder-refresh" onClick={() => setRefresh((n) => n + 1)}><Icon name="refresh" size={17} /> Обновить свободные часы</button>
       </>}
     </section>}

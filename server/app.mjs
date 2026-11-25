@@ -10,7 +10,7 @@ import { readFile, stat } from "node:fs/promises";
 import { dirname, resolve, extname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { locations } from "./locations.mjs";
-import { rankSpaces, shootScenes } from "../shared/discovery.mjs";
+import { rankSpaces, shootScenes, startPeriods } from "../shared/discovery.mjs";
 
 const HOUR = 3600000;
 const DAY = 24 * HOUR;
@@ -487,18 +487,32 @@ export async function createApp({
       };
       const crew = integerParam("crew", 4, 1, 25);
       const budget = integerParam("budget", 0, 0, 9999999);
+      const span = integerParam("days", 1, 1, 7);
+      const periodId = url.searchParams.get("period") || "any";
+      const period = startPeriods.find((item) => item.id === periodId);
+      if (!period) fail(400, "Выберите время начала съёмки.", "INVALID_PERIOD");
       const amenities = url.searchParams.getAll("amenity");
       const allowed = new Set(locations.flatMap((item) => item.amenities));
       if (amenities.length > allowed.size || new Set(amenities).size !== amenities.length || amenities.some((name) => !allowed.has(name)))
         fail(400, "Выберите удобства из каталога.", "INVALID_AMENITIES");
-      const snapshot = await availabilitySnapshot(date, date, at);
-      const timesById = new Map(locations.map(({ id }) => [id, freeTimes(snapshot, id, date, duration, at)]));
-      const criteria = { scene, crew, budget, duration, date, amenities };
+      const first = startMillis(date, "00:00");
+      const last = astanaDate(at + 90 * DAY);
+      const days = Array.from({ length: span }, (_, offset) => astanaDate(first + offset * DAY)).filter((day) => day <= last);
+      const snapshot = await availabilitySnapshot(date, days.at(-1), at);
+      const availableById = new Map(locations.map(({ id }) => [id, days.map((day) => ({
+        date: day, times: freeTimes(snapshot, id, day, duration, at).filter((time) => time >= period.from && time < period.through),
+      })).filter((day) => day.times.length)]));
+      const timesById = new Map(locations.map(({ id }) => [id, availableById.get(id)[0]?.times || []]));
+      const criteria = { scene, crew, budget, duration, date, amenities, days: span, period: periodId };
+      const ranked = rankSpaces(locations, criteria, timesById).map((loc) => ({
+        ...loc, date: availableById.get(loc.id)[0].date, availability: availableById.get(loc.id),
+      })).sort((a, b) => a.date.localeCompare(b.date) || b.score - a.score || a.total - b.total || a.id.localeCompare(b.id));
       return send(res, 200, {
         criteria,
+        days,
         checkedAt: iso(at),
         catalogCount: locations.length,
-        locations: rankSpaces(locations, criteria, timesById),
+        locations: ranked,
       });
     }
     if (method === "GET" && path === "/api/locations/availability") {

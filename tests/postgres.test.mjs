@@ -110,6 +110,19 @@ test("PostgreSQL: independent instances share durable, race-safe inventory", {
     assert.ok(result.data.locations[0].times.includes("12:00"));
   });
 
+  await t.test("flexible date matching sees blocks from another instance and respects evening starts", async () => {
+    const cookie = await a.login();
+    const date = "2026-10-21";
+    for (const [startTime, duration] of [["09:00", 8], ["17:00", 4]]) {
+      assert.equal((await a.api("/api/admin/blocks", { method: "POST", cookie, body: { locationId: "loft", date, startTime, duration, reason: "PG flexible dates" } })).status, 201);
+    }
+    const result = await b.api(`/api/locations/match?date=${date}&duration=2&scene=portrait&crew=10&budget=35000&days=3&period=evening`);
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.data.locations.map((loc) => loc.id), ["loft"]);
+    assert.equal(result.data.locations[0].date, "2026-10-22");
+    assert.deepEqual(result.data.locations[0].times, ["17:00", "18:00", "19:00"]);
+  });
+
   await t.test("one idempotency key cannot concurrently create different non-overlapping bookings", async () => {
     const key = randomUUID();
     const marker = "PG simultaneous changed payload";

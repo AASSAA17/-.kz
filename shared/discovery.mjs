@@ -6,6 +6,13 @@ export const shootScenes = [
   { id: "video", title: "Клип и большая постановка", short: "Видео и клип", description: "Место для команды, техники и движения.", image: "hangar", icon: "camera", preferences: ["Высокие потолки", "Грузовой вход", "Электричество"] },
 ];
 
+export const startPeriods = [
+  { id: "any", label: "Любое время", hint: "09:00–21:00", from: "09:00", through: "21:00", icon: "clock" },
+  { id: "morning", label: "Утро", hint: "Начало 09:00–12:00", from: "09:00", through: "12:00", icon: "sun" },
+  { id: "day", label: "День", hint: "Начало 12:00–17:00", from: "12:00", through: "17:00", icon: "sun" },
+  { id: "evening", label: "Вечер", hint: "Начало 17:00–21:00", from: "17:00", through: "21:00", icon: "moon" },
+];
+
 export function rankSpaces(catalog, { scene, crew, budget, duration, amenities }, timesById) {
   const preferences = shootScenes.find((item) => item.id === scene).preferences;
   return catalog.flatMap((location) => {
