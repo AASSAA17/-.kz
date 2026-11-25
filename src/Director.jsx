@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { astanaDate, dateLabel, locationImage, money } from "./lib";
 import { ErrorBox, Icon, Link, Loading } from "./ui";
+import ShootDay from "./ShootDay";
+import { normalizeDayPlan, daySchedule, preparationItems } from "./shoot-day.mjs";
 
 const STORAGE_KEY = "semka-shoot-brief-v1";
 const MAX_SHOTS = 24;
@@ -19,7 +21,7 @@ function validDate(value) {
 }
 
 function readBrief() {
-  const defaults = { title: "", mood: "warm", date: astanaDate(1), duration: 2, crew: 4, budget: 0, shots: [] };
+  const defaults = { title: "", mood: "warm", date: astanaDate(1), duration: 2, crew: 4, budget: 0, shots: [], dayPlan: normalizeDayPlan(null) };
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
     if (!saved || typeof saved !== "object") return defaults;
@@ -30,6 +32,7 @@ function readBrief() {
       duration: Number.isInteger(saved.duration) && saved.duration >= 1 && saved.duration <= 8 ? saved.duration : defaults.duration,
       crew: Number.isInteger(saved.crew) && saved.crew >= 1 && saved.crew <= 25 ? saved.crew : defaults.crew,
       budget: Number.isInteger(saved.budget) && saved.budget >= 0 && saved.budget <= 9999999 ? saved.budget : 0,
+      dayPlan: normalizeDayPlan(saved.dayPlan, Number.isInteger(saved.duration) && saved.duration >= 1 && saved.duration <= 8 ? saved.duration : 2),
       shots: Array.isArray(saved.shots) ? saved.shots.filter((shot) => typeof shot?.id === "string" && typeof shot.text === "string")
         .slice(0, MAX_SHOTS).map(({ id, text, done }) => ({ id, text: text.slice(0, 140), done: done === true })) : [],
     };
@@ -37,6 +40,7 @@ function readBrief() {
 }
 
 function downloadBrief(brief, matches) {
+  const schedule = daySchedule(brief.dayPlan, brief.duration);
   const lines = [
     brief.title.trim() || "План съёмки",
     `Стиль: ${moods[brief.mood].label}`,
@@ -48,6 +52,13 @@ function downloadBrief(brief, matches) {
     ...(matches.length ? ["Проверьте свободные часы в планировщике перед заявкой."] : ["Под заданные условия нет площадок."]),
     "", "Шот-лист",
     ...brief.shots.map((shot) => `[${shot.done ? "x" : " "}] ${shot.text}`),
+    "", "План съёмочного дня (не подтверждает бронирование)",
+    `Планируемая аренда: ${brief.dayPlan.start} — ${schedule.end}`,
+    ...schedule.rows.map((task) => `${task.from} — ${task.through} · ${task.title} · ${task.minutes} мин`),
+    ...(schedule.overrun ? [`Внимание: план превышает аренду на ${schedule.overrun} мин.`] : [`Резерв: ${schedule.remaining} мин.`]),
+    ...(schedule.afterClosing ? ["Внимание: выход за рабочее время студии (21:00)."] : []),
+    "", "Подготовка",
+    ...preparationItems.map((item) => `[${brief.dayPlan.prepared.includes(item.id) ? "x" : " "}] ${item.text}`),
   ];
   const url = URL.createObjectURL(new Blob(["\uFEFF", lines.join("\r\n")], { type: "text/plain;charset=utf-8" }));
   const link = document.createElement("a");
@@ -57,8 +68,24 @@ function downloadBrief(brief, matches) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function readLinkedBrief() {
+  const brief = readBrief();
+  const params = new URLSearchParams(window.location.search);
+  const date = params.get("date");
+  const duration = params.get("duration");
+  const time = params.get("time");
+  if (validDate(date)) brief.date = date;
+  if (/^[1-8]$/.test(duration || "")) brief.duration = Number(duration);
+  if (/^(09|1\d|20):00$/.test(time || "")) brief.dayPlan = { ...brief.dayPlan, start: time };
+  if (/^(?:[1-9]|1\d|2[0-5])$/.test(params.get("crew") || "")) brief.crew = Number(params.get("crew"));
+  if (/^\d{1,7}$/.test(params.get("budget") || "")) brief.budget = Number(params.get("budget"));
+  const sceneMoods = { portrait: "warm", product: "clean", lifestyle: "green", video: "urban" };
+  if (Object.hasOwn(sceneMoods, params.get("scene"))) brief.mood = sceneMoods[params.get("scene")];
+  return brief;
+}
+
 export default function Director({ locations, error, retry }) {
-  const [brief, setBrief] = useState(readBrief);
+  const [brief, setBrief] = useState(readLinkedBrief);
   const [shotText, setShotText] = useState("");
   const mood = moods[brief.mood];
   const matching = locations.filter((loc) => loc.capacity >= brief.crew && (!brief.budget || loc.price * brief.duration <= brief.budget));
@@ -71,6 +98,11 @@ export default function Director({ locations, error, retry }) {
   useEffect(() => {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(brief)); }
     catch { /* The brief remains available in this tab. */ }
+    if (window.location.search) {
+      const sceneByMood = { warm: "portrait", clean: "product", green: "lifestyle", urban: "video" };
+      const params = new URLSearchParams({ date: brief.date, duration: brief.duration, crew: brief.crew, budget: brief.budget, time: brief.dayPlan.start, scene: sceneByMood[brief.mood] });
+      window.history.replaceState(window.history.state, "", "/director?" + params);
+    }
   }, [brief]);
 
   function update(field, value) {
@@ -165,6 +197,7 @@ export default function Director({ locations, error, retry }) {
           <button type="button" className="button primary director-export" onClick={() => downloadBrief(brief, shortlist)}><Icon name="download" size={18} /> Скачать бриф</button>
         </section>
       </div>
+      <ShootDay plan={brief.dayPlan} duration={brief.duration} update={(value) => update("dayPlan", value)} />
       <section className="director-results" aria-labelledby="recommendations-title">
         <div className="director-panel-heading"><h2 id="recommendations-title">Подборка площадок</h2>{shortlist.length > 0 && <Link className="button primary" to={planner}>Проверить свободное время <Icon name="arrow" size={17} /></Link>}</div>
         {error ? <><ErrorBox>{error}</ErrorBox><button className="button" onClick={retry}>Повторить</button></> : !locations.length ? <Loading text="Загружаем площадки…" /> : (

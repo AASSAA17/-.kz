@@ -10,6 +10,7 @@ import { readFile, stat } from "node:fs/promises";
 import { dirname, resolve, extname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { locations } from "./locations.mjs";
+import { rankSpaces, shootScenes } from "../shared/discovery.mjs";
 
 const HOUR = 3600000;
 const DAY = 24 * HOUR;
@@ -471,6 +472,35 @@ export async function createApp({
     }
     if (method === "GET" && path === "/api/locations")
       return send(res, 200, { locations });
+    if (method === "GET" && path === "/api/locations/match") {
+      const at = now();
+      const { date, duration } = availabilityQuery(url.searchParams, at);
+      const scene = url.searchParams.get("scene");
+      if (!shootScenes.some((item) => item.id === scene))
+        fail(400, "Выберите формат съёмки.", "INVALID_SCENE");
+      const integerParam = (key, fallback, min, max) => {
+        const raw = url.searchParams.get(key) ?? String(fallback);
+        const value = Number(raw);
+        if (!/^\d+$/.test(raw) || !Number.isSafeInteger(value) || value < min || value > max)
+          fail(400, "Проверьте бюджет и размер команды.", "INVALID_MATCH_PARAMETERS");
+        return value;
+      };
+      const crew = integerParam("crew", 4, 1, 25);
+      const budget = integerParam("budget", 0, 0, 9999999);
+      const amenities = url.searchParams.getAll("amenity");
+      const allowed = new Set(locations.flatMap((item) => item.amenities));
+      if (amenities.length > allowed.size || new Set(amenities).size !== amenities.length || amenities.some((name) => !allowed.has(name)))
+        fail(400, "Выберите удобства из каталога.", "INVALID_AMENITIES");
+      const snapshot = await availabilitySnapshot(date, date, at);
+      const timesById = new Map(locations.map(({ id }) => [id, freeTimes(snapshot, id, date, duration, at)]));
+      const criteria = { scene, crew, budget, duration, date, amenities };
+      return send(res, 200, {
+        criteria,
+        checkedAt: iso(at),
+        catalogCount: locations.length,
+        locations: rankSpaces(locations, criteria, timesById),
+      });
+    }
     if (method === "GET" && path === "/api/locations/availability") {
       const at = now();
       const { date, duration } = availabilityQuery(url.searchParams, at);

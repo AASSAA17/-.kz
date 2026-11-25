@@ -14,12 +14,15 @@ import { Auth } from "./Auth";
 import Planner from "./Planner";
 import Director from "./Director";
 import Compare, { CompareTray } from "./Compare.jsx";
-import { comparisonIds, COMPARE_LIMIT } from "./comparison.mjs";
+import Discovery from "./Discovery";
+import PhotoViewer from "./PhotoViewer";
+import { comparisonIds, comparisonSettings, COMPARE_LIMIT } from "./comparison.mjs";
 import "./styles.css";
 import "./design.css";
 import "./planner.css";
 import "./cinema.css";
 import "./experience.css";
+import "./studio.css";
 
 function Header({ path, compareCount }) {
   const [menu, setMenu] = useState(false);
@@ -57,6 +60,9 @@ function Header({ path, compareCount }) {
           <Link to="/#locations" className={path === "/" ? "active" : ""}>
             Локации
           </Link>
+          <Link to="/discover" className={path === "/discover" ? "active" : ""} aria-current={path === "/discover" ? "page" : undefined} onClick={(event) => {
+            if (path === "/discover" && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) event.preventDefault();
+          }}>Подбор</Link>
           <Link to="/planner" className={path === "/planner" ? "active" : ""} aria-current={path === "/planner" ? "page" : undefined} onClick={(event) => {
             if (path === "/planner" && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) event.preventDefault();
           }}>Планировщик</Link>
@@ -214,9 +220,10 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
             <h1 id="discovery-title">Найдите место<br /><em>для своего кадра.</em></h1>
             <p>Выберите студию, крышу или открытую площадку, проверьте свободное время и соберите план съёмки.</p>
             <div className="discovery-actions">
-              <a href="#locations" className="button primary">Смотреть локации <Icon name="diagonal" size={19} /></a>
-              <Link to="/director" className="button hero-secondary"><Icon name="spark" size={18} /> Собрать план съёмки</Link>
+              <Link to="/discover" className="button primary">Подобрать под идею <Icon name="spark" size={18} /></Link>
+              <a href="#locations" className="button hero-secondary">Смотреть локации <Icon name="diagonal" size={18} /></a>
             </div>
+            <Link to="/director" className="hero-workspace-link">Есть идея? Соберите бриф и тайминг <Icon name="arrow" size={15} /></Link>
           </div>
           <figure className="hero-picture" aria-hidden="true">
             <img src="/images/studio-daylight.webp" alt="" fetchPriority="high" width="1536" height="1024" />
@@ -476,6 +483,12 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
 
 function LocationDetail({ location, selected, toggleCompare }) {
   const params = new URLSearchParams(window.location.search);
+  const linkedConditions = comparisonSettings(params, astanaDate(), astanaDate(90));
+  const linkedBrief = {
+    ...(params.has("crew") ? { crew: linkedConditions.crew } : {}),
+    ...(params.has("budget") ? { budget: linkedConditions.budget } : {}),
+    ...(["portrait", "product", "lifestyle", "video"].includes(params.get("scene")) ? { scene: params.get("scene") } : {}),
+  };
   const requestedDate = params.get("date") || "";
   const parsedDate = new Date(requestedDate + "T00:00:00Z");
   const dateFromLink = /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) &&
@@ -491,6 +504,7 @@ function LocationDetail({ location, selected, toggleCompare }) {
   const [submitError, setSubmitError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const [showUnavailable, setShowUnavailable] = useState(false);
   const [step, setStep] = useState(1);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -598,9 +612,7 @@ function LocationDetail({ location, selected, toggleCompare }) {
       </div>
       <div className="detail-grid">
         <div>
-          <div className="detail-photo">
-            <img src={locationImage(location)} alt={location.name} />
-          </div>
+          <PhotoViewer src={locationImage(location)} name={location.name} />
           <div className="detail-specs">
             <span>
               <Icon name="grid" />
@@ -641,12 +653,14 @@ function LocationDetail({ location, selected, toggleCompare }) {
               Посмотреть свободное время на неделю <Icon name="arrow" size={16} />
             </Link>
           </div>
+          <div className="detail-day-callout"><Icon name="checklist" size={29} /><div><h3>Чтобы всё успеть на площадке.</h3><p>Составьте тайминг, соберите шот-лист и проверьте подготовку в «Режиссёрской».</p><Link to={"/director?" + new URLSearchParams({ date, duration, ...(time ? { time } : {}), ...linkedBrief })} className="text-link">Подготовить съёмочный день <Icon name="arrow" size={16} /></Link></div></div>
         </div>
         <aside className="booking-panel">
           <div className="booking-price">
             <b>{money(location.price)}</b>
             <span>/ час</span>
           </div>
+          <div className="booking-trust"><span><Icon name="clock" size={14} /> От 1 часа</span><span><Icon name="check" size={14} /> Без оплаты на сайте</span></div>
           <div className="booking-progress">
             <button
               className={step === 1 ? "current" : ""}
@@ -710,11 +724,12 @@ function LocationDetail({ location, selected, toggleCompare }) {
                 <div className="field-label">
                   Начало съёмки <span>UTC+5</span>
                 </div>
+                {!loading && !error && <div className="slot-toolbar"><span>{slots.filter((slot) => slot.available).length} свободных вариантов</span><label><input type="checkbox" checked={showUnavailable} onChange={(e) => setShowUnavailable(e.target.checked)} /> Показать занятые</label></div>}
                 {loading ? (
                   <Loading text="Проверяем свободное время…" />
                 ) : (
                   <div className="slots">
-                    {slots.map((s) => (
+                    {slots.filter((slot) => showUnavailable || slot.available).map((s) => (
                       <button
                         type="button"
                         key={s.time}
@@ -752,6 +767,7 @@ function LocationDetail({ location, selected, toggleCompare }) {
                   </span>
                   <b>{money(location.price * duration)}</b>
                 </div>
+                {time && <div className="booking-selected-time" role="status"><Icon name="calendar" size={18} /><span>{dateLabel(date)}<b>{time} — {end} · {duration} ч</b></span><Icon name="check" size={18} /></div>}
                 <button
                   type="button"
                   className="button primary full"
@@ -1041,6 +1057,10 @@ function App() {
   const loc =
     detail &&
     locations.find((l) => String(l.id) === decodePathSegment(detail[1]));
+  useEffect(() => {
+    const titles = { "/": "Пространство для вашей истории", "/discover": "Подбор под вашу идею", "/director": "Режиссёрская и план съёмки", "/compare": "Сравнение площадок", "/planner": "Расписание площадок", "/login": "Войти", "/profile": "Мои заявки", "/admin": "Кабинет студии" };
+    document.title = `${loc ? loc.name : status ? "Статус заявки" : titles[path] || "Съёмочные пространства"} — Съёмка.kz`;
+  }, [path, loc, Boolean(status)]);
   return (
     <>
       <div className="site-intro" aria-hidden="true">
@@ -1080,6 +1100,8 @@ function App() {
           <Home locations={locations} error={error} retry={load} selected={selected} toggleCompare={toggleCompare} />
         ) : path === "/compare" ? (
           <Compare locations={locations} error={error} retry={load} selected={selected} toggle={toggleCompare} />
+        ) : path === "/discover" ? (
+          <Discovery locations={locations} error={error} retry={load} selected={selected} toggleCompare={toggleCompare} />
         ) : path === "/planner" ? (
           <Planner locations={locations} error={error} retry={load} />
         ) : path === "/director" ? (
@@ -1094,7 +1116,7 @@ function App() {
           </div>
         )}
       </main>
-      {(path === "/" || detail) && <CompareTray locations={locations} selected={selected} toggle={toggleCompare} />}
+      {(path === "/" || path === "/discover" || detail) && <CompareTray locations={locations} selected={selected} toggle={toggleCompare} />}
       <Footer />
     </>
   );

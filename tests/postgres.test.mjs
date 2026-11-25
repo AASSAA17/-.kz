@@ -99,6 +99,17 @@ test("PostgreSQL: independent instances share durable, race-safe inventory", {
     assert.equal(Number(row.count), 1);
   });
 
+  await t.test("guided matching reads reservations written by another application instance", async () => {
+    const date = "2026-10-20";
+    assert.equal((await a.book(input({ date }))).status, 201);
+    const result = await b.api(`/api/locations/match?date=${date}&duration=2&scene=portrait&crew=10&budget=35000`);
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.data.locations.map((loc) => loc.id), ["loft"]);
+    assert.equal(result.data.locations[0].total, 30000);
+    assert.ok(!result.data.locations[0].times.includes("10:00"));
+    assert.ok(result.data.locations[0].times.includes("12:00"));
+  });
+
   await t.test("one idempotency key cannot concurrently create different non-overlapping bookings", async () => {
     const key = randomUUID();
     const marker = "PG simultaneous changed payload";
