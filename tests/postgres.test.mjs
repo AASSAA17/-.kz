@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { AT, fixture, input } from "./helpers.mjs";
 import { postgresConfig } from "../server/storage.mjs";
 import { exerciseMarketplace } from './marketplace-checks.mjs';
+import { locations } from '../server/locations.mjs';
 
 // Opt-in only: use a disposable PostgreSQL database/Neon branch, never production.
 // No DATABASE_URL fallback. Every write and cleanup is confined to a new schema.
@@ -140,8 +141,9 @@ test("PostgreSQL: independent instances share durable, race-safe inventory", {
     const overview = await b.api(`/api/admin/overview?date=${date}`, { cookie });
     assert.equal(overview.status, 200);
     assert.deepEqual(overview.data.metrics, {
-      capacityHours: 420, confirmedHours: 2, pendingHours: 1, blockedHours: 2,
-      freeHours: 415, elapsedFreeHours: 0, confirmedValue: 30000, occupancy: 0.7,
+      capacityHours: locations.length * 84, confirmedHours: 2, pendingHours: 1, blockedHours: 2,
+      freeHours: locations.length * 84 - 5, elapsedFreeHours: 0, confirmedValue: 30000,
+      occupancy: Math.round(3 / (locations.length * 84 - 2) * 1000) / 10,
     });
     const slots = overview.data.locations.find((loc) => loc.id === "loft").schedule[0].slots;
     assert.equal(slots.find((slot) => slot.time === "10:00").entityId, booking.data.booking.id);
