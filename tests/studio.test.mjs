@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { fixture, input, AT } from "./helpers.mjs";
+import { locations } from "../server/locations.mjs";
 import { buildStudioOverview, studioDays } from "../server/studio-overview.mjs";
 
 test("studio overview protects access and accounts for confirmed bookings, holds and maintenance separately", async (t) => {
@@ -16,7 +17,7 @@ test("studio overview protects access and accounts for confirmed bookings, holds
   assert.equal(result.status, 200);
   assert.equal(result.headers.get("cache-control"), "no-store");
   assert.equal(result.data.days.length, 7);
-  assert.deepEqual(result.data.metrics, { capacityHours: 420, confirmedHours: 2, pendingHours: 1, blockedHours: 2, freeHours: 415, elapsedFreeHours: 0, confirmedValue: 30000, occupancy: 0.7 });
+  assert.deepEqual(result.data.metrics, { capacityHours: locations.length * 84, confirmedHours: 2, pendingHours: 1, blockedHours: 2, freeHours: locations.length * 84 - 5, elapsedFreeHours: 0, confirmedValue: 30000, occupancy: Math.round(3 / (locations.length * 84 - 2) * 1000) / 10 });
   const slots = result.data.locations.find((loc) => loc.id === "loft").schedule[0].slots;
   assert.equal(slots.find((slot) => slot.time === "10:00").state, "confirmed");
   assert.equal(slots.find((slot) => slot.time === "11:00").entityId, confirmed.id);
@@ -27,7 +28,7 @@ test("studio overview protects access and accounts for confirmed bookings, holds
   f.setTime(AT + 2 * 3600000);
   const expired = (await f.api(path, { cookie })).data;
   assert.equal(expired.metrics.pendingHours, 0);
-  assert.equal(expired.metrics.freeHours, 416);
+  assert.equal(expired.metrics.freeHours, locations.length * 84 - 4);
   assert.equal(expired.metrics.confirmedValue, 30000);
 });
 
@@ -37,14 +38,14 @@ test("studio overview separates elapsed open hours, excludes cancelled bookings 
   const booked = (await f.book()).data.booking;
   await f.api(`/api/admin/bookings/${booked.id}`, { method: "PATCH", cookie, body: { status: "rejected", reason: "Тест" } });
   const result = (await f.api("/api/admin/overview?date=2026-09-25", { cookie })).data;
-  assert.equal(result.metrics.elapsedFreeHours, 10);
-  assert.equal(result.metrics.freeHours, 410);
+  assert.equal(result.metrics.elapsedFreeHours, locations.length * 2);
+  assert.equal(result.metrics.freeHours, locations.length * 82);
   assert.equal(result.metrics.pendingHours, 0);
   assert.equal(result.metrics.occupancy, 0);
   assert.deepEqual(result.upcoming, []);
   const historical = await f.api("/api/admin/overview?date=2026-01-01", { cookie });
   assert.equal(historical.status, 200);
-  assert.equal(historical.data.metrics.elapsedFreeHours, 420);
+  assert.equal(historical.data.metrics.elapsedFreeHours, locations.length * 84);
   assert.equal(historical.data.metrics.freeHours, 0);
   for (const date of ["2026-02-30", "2026-13-01", "invalid", "9999-12-31"]) assert.equal((await f.api(`/api/admin/overview?date=${date}`, { cookie })).status, 400);
 });

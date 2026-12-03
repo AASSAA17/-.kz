@@ -7,10 +7,13 @@ import { comparisonSettings, COMPARE_LIMIT } from "./comparison.mjs";
 import AvailabilityCalendar from "./AvailabilityCalendar";
 import { validateContact, displayPhone } from "./booking-flow.mjs";
 import "./booking-flow.css";
+import { briefSettings, briefQuery } from './brief-links.mjs';
 
 export default function LocationDetail({ location, selected, toggleCompare }) {
   const params = new URLSearchParams(window.location.search);
   const linkedConditions = comparisonSettings(params, astanaDate(), astanaDate(90));
+  const fromBrief = params.get('from') === 'brief';
+  const originalBrief = briefSettings(params, astanaDate(), astanaDate(90), astanaDate(1));
   const linkedBrief = {
     ...(params.has("crew") ? { crew: linkedConditions.crew } : {}),
     ...(params.has("budget") ? { budget: linkedConditions.budget } : {}),
@@ -206,7 +209,7 @@ export default function LocationDetail({ location, selected, toggleCompare }) {
     : "";
   return (
     <div className="detail section">
-      <Link to="/#locations" className="back-link">
+      <Link to={fromBrief ? "/brief?" + briefQuery({ ...originalBrief, date, duration, time: time || originalBrief.time }) : "/#locations"} className="back-link">
         ← Все локации
       </Link>
       <div className="detail-heading">

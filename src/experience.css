@@ -156,3 +156,5 @@ body:has(.compare-tray) { padding-bottom: 110px; }
   .compare-tray, .faq-items details[open] p { animation: none; }
   .format-grid > button:hover img { transform: none; }
 }
+
+.catalog-quick{display:flex;flex-wrap:wrap;gap:9px;margin:18px 0 22px}.catalog-quick button{display:flex;align-items:center;gap:7px;background:#fffdf7;color:#465c4a;border:1px solid #d6dfce;border-radius:30px;padding:10px 14px;font:14px/1.4 Inter,sans-serif;cursor:pointer;transition:background .2s,color .2s}.catalog-quick button[aria-pressed=true]{background:#315648;border-color:#315648;color:white}.catalog-quick .catalog-reset{margin-left:auto;background:transparent;border-color:transparent;color:#8a5036}.catalog-quick button:focus-visible{outline:3px solid #b57a3e;outline-offset:3px}@media(max-width:650px){.catalog-quick .catalog-reset{margin-left:0}}

@@ -104,4 +104,15 @@ export const locations = [
     image: "/images/hangar.svg",
     gallery: ["/images/hangar.svg", "/images/cyclorama.svg"],
   },
+  ...[
+    ['719bf76a-71aa-4d2c-80b1-fbc389a75401', 'Daylight Studio', 'Студия', 14000, 65, 6, 'studio-daylight.webp', ['Естественный свет', 'Гримёрная', 'Wi-Fi'], 'Светлый зал для портретов, интервью и контента небольшой команды.'],
+    ['719bf76a-71aa-4d2c-80b1-fbc389a75402', 'Home Story', 'Интерьерная площадка', 22000, 110, 10, 'loft.jpg', ['Мягкая зона', 'Естественный свет', 'Реквизит', 'Wi-Fi'], 'Домашняя атмосфера для семейных историй, lifestyle и съёмки бренда.'],
+    ['719bf76a-71aa-4d2c-80b1-fbc389a75403', 'Workshop Hall', 'Зал', 24000, 190, 20, 'hangar.jpg', ['Высокие потолки', 'Электричество', 'Парковка'], 'Простор для движения, командных кадров и больших декораций.'],
+    ['719bf76a-71aa-4d2c-80b1-fbc389a75404', 'Creator Room', 'Студия', 9000, 35, 4, 'cyclorama.jpg', ['Импульсный свет', 'Wi-Fi', 'Зона отдыха'], 'Компактное пространство для предметных кадров и короткого контента.'],
+  ].map(([id, name, type, price, area, capacity, photo, amenities, shortDescription]) => ({
+    id, slug: id, name, type, price, area, capacity, amenities, shortDescription,
+    description: `Пример пространства: ${shortDescription} Фотография иллюстрирует формат, цена и вместимость приведены как образец условий. Не является предложением реальной площадки.`,
+    address: 'Астана, образец карточки', image: '/images/' + photo,
+    cardImage: '/images/' + photo, gallery: ['/images/' + photo],
+  })),
 ];

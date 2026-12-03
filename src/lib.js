@@ -48,4 +48,4 @@ export function navigate(path) {
   window.dispatchEvent(new PopStateEvent("popstate"));
   window.scrollTo({ top: 0 });
 }
-export const locationImage = (loc) => loc.demo === false ? loc.image : `/images/${loc.slug || loc.id}.jpg`;
+export const locationImage = (loc) => loc.cardImage || (loc.demo === false ? loc.image : `/images/${loc.slug || loc.id}.jpg`);

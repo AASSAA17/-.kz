@@ -4,6 +4,7 @@ import { writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { addBusinessHours } from "../server/app.mjs";
+import { locations } from "../server/locations.mjs";
 import { AT, PASSWORD, input, fixture } from "./helpers.mjs";
 
 test("catalog search matches per-location availability and excludes expired holds", async (t) => {
@@ -20,7 +21,7 @@ test("catalog search matches per-location availability and excludes expired hold
   const catalog = () => f.api("/api/locations/availability" + query);
   const first = await catalog();
   assert.equal(first.status, 200);
-  assert.equal(first.data.locations.length, 5);
+  assert.equal(first.data.locations.length, locations.length);
   for (const { id, times } of first.data.locations) {
     const detail = await f.api("/api/locations/" + id + "/availability" + query);
     assert.deepEqual(times, detail.data.slots.filter((slot) => slot.available).map((slot) => slot.time));
@@ -101,7 +102,7 @@ test("only confirmed public bookings export a private-data-free calendar with UT
 test("catalogue and booking survive a database reopen; public receipt hides customer details", async (t) => {
   const f = await fixture(t);
   const catalog = await f.api("/api/locations");
-  assert.equal(catalog.data.locations.length, 5);
+  assert.equal(catalog.data.locations.length, locations.length);
   assert.equal(catalog.data.locations[0].id, "loft");
   const result = await f.book();
   assert.equal(result.status, 201);

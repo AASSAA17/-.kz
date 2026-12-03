@@ -40,7 +40,7 @@ test("guided ranking explains actual amenities and excludes fully blocked studio
   }
   assert.ok(!(await f.api(query)).data.locations.some((loc) => loc.id === "cyclorama"));
   assert.deepEqual((await f.api(query + "&budget=1")).data.locations, []);
-  assert.deepEqual((await f.api(query + "&crew=25&budget=20000")).data.locations, []);
+  assert.deepEqual((await f.api(query.replace("crew=4", "crew=25") + "&budget=20000")).data.locations, []);
 });
 
 test("guided matching rejects malformed or unsupported criteria", async (t) => {

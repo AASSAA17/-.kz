@@ -13,6 +13,7 @@ import Planner from "./Planner";
 import Compare, { CompareTray } from "./Compare.jsx";
 import Discovery from "./Discovery";
 import RecentSpaces from "./RecentSpaces";
+import Assistant from './Assistant';
 import { comparisonIds, COMPARE_LIMIT } from "./comparison.mjs";
 import "./styles.css";
 import "./design.css";
@@ -137,6 +138,8 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
   const [crew, setCrew] = useState(0);
   const [budget, setBudget] = useState(0);
   const [savedOnly, setSavedOnly] = useState(false);
+  const [amenities, setAmenities] = useState([]);
+  const [ownersOnly, setOwnersOnly] = useState(false);
   const [saved, setSaved] = useState(() => {
     try {
       const stored = JSON.parse(localStorage.getItem("semka-saved-locations"));
@@ -161,6 +164,7 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
     setBudget(0);
     setSavedOnly(false);
     setFindError("");
+    setAmenities([]); setOwnersOnly(false);
   }
   async function findSpaces(event) {
     event.preventDefault();
@@ -206,7 +210,8 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
   let list = locations.filter((l) => {
     const cat = l.type === "Крыша" ? "На открытом воздухе" : l.type;
     return (
-      (filter === "Все локации" || cat === filter) &&
+      (filter === "Все локации" || cat === filter || l.type === filter) &&
+      (!ownersOnly || !l.demo) && amenities.every(name => l.amenities?.includes(name)) &&
       (!availability || timesById.get(l.id)?.length) &&
       (!crew || l.capacity >= crew) &&
       (!budget || l.price * totalDuration <= budget) &&
@@ -228,7 +233,7 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
             <h1 id="discovery-title">Найдите место<br /><em>для своего кадра.</em></h1>
             <p>Выберите студию, крышу или открытую площадку, проверьте свободное время и соберите план съёмки.</p>
             <div className="discovery-actions">
-              <Link to="/discover" className="button primary">Подобрать под идею <Icon name="spark" size={18} /></Link>
+              <Link to="/brief" className="button primary">Подобрать под идею <Icon name="spark" size={18} /></Link>
               <a href="#locations" className="button hero-secondary">Смотреть локации <Icon name="diagonal" size={18} /></a>
             </div>
             <Link to="/director" className="hero-workspace-link">Есть идея? Соберите бриф и тайминг <Icon name="arrow" size={15} /></Link>
@@ -315,6 +320,11 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
               <option value="space">Сначала просторнее</option>
             </select>
           </div>
+        </div>
+        <div className="catalog-quick" aria-label="Удобства площадки">
+          {['Естественный свет','Wi-Fi','Гримёрная','Парковка'].map(name=><button key={name} aria-pressed={amenities.includes(name)} onClick={()=>setAmenities(old=>old.includes(name)?old.filter(a=>a!==name):[...old,name])}><Icon name={amenities.includes(name)?'check':'plus'} size={15} />{name}</button>)}
+          <button aria-pressed={ownersOnly} onClick={()=>setOwnersOnly(!ownersOnly)}><Icon name="users" size={15} />Площадки владельцев</button>
+          {(amenities.length>0||ownersOnly||filter!=='Все локации'||search||crew||budget||format||savedOnly||availability) && <button className="catalog-reset" onClick={resetFilters}>Сбросить всё <Icon name="close" size={14} /></button>}
         </div>
         <div className="catalog-meta">
           <span>
@@ -614,6 +624,7 @@ function App() {
       </main>
       {(path === "/" || path === "/discover" || detail) && <CompareTray locations={locations} selected={selected} toggle={toggleCompare} />}
       <Footer />
+      <Assistant path={path} />
     </>
   );
 }

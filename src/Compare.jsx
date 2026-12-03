@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { astanaDate, dateLabel, locationImage, money } from "./lib";
 import { COMPARE_LIMIT, compareLocations, comparisonSettings } from "./comparison.mjs";
 import { ErrorBox, Icon, Link, Loading } from "./ui";
+import { briefSettings, briefQuery } from './brief-links.mjs';
 
 export default function Compare(props) {
   if (props.error) return <section className="section"><ErrorBox>{props.error}</ErrorBox><button className="button" onClick={props.retry}>Загрузить площадки снова</button></section>;
@@ -10,6 +11,8 @@ export default function Compare(props) {
 }
 
 function Comparison({ locations, selected, toggle }) {
+  const linked = briefSettings(window.location.search, astanaDate(), astanaDate(90), astanaDate(1));
+  const fromBrief = new URLSearchParams(window.location.search).get('from') === 'brief';
   const [settings, setSettings] = useState(() => comparisonSettings(window.location.search, astanaDate(), astanaDate(90)));
   const [differences, setDifferences] = useState(false);
   const [share, setShare] = useState(null);
@@ -19,10 +22,12 @@ function Comparison({ locations, selected, toggle }) {
   const update = (key, value) => setSettings((previous) => ({ ...previous, [key]: value }));
   const query = new URLSearchParams({ locations: items.map((item) => item.id).join(","), duration: settings.duration, crew: settings.crew, budget: settings.budget });
   if (settings.date) query.set("date", settings.date);
+  if (fromBrief) { query.set('from','brief'); if (linked.time) query.set('time',linked.time); if(linked.quiet) query.set('quiet','true'); if(linked.demo) query.set('demo','true'); }
   const path = "/compare?" + query;
   const shareUrl = window.location.origin + path;
   function detailPath(id) {
-    const params = new URLSearchParams({ duration: settings.duration });
+    const params = new URLSearchParams({ duration: settings.duration, crew: settings.crew, budget: settings.budget });
+    if (fromBrief) { params.set('from','brief'); if (linked.time) params.set('time',linked.time); if(linked.quiet) params.set('quiet','true'); if(linked.demo) params.set('demo','true'); }
     if (settings.date && !dateError) params.set("date", settings.date);
     return `/locations/${id}?${params}`;
   }
@@ -30,6 +35,7 @@ function Comparison({ locations, selected, toggle }) {
   if (settings.date) planParams.set("date", settings.date);
   const amenities = [...new Set(items.flatMap((item) => item.amenities || []))];
   const rows = [
+    { name: 'Тишина для записи речи', values: items.map(item => item.quiet === 'confirmed' ? 'Подтверждена владельцем' : item.quiet === 'no' ? 'Возможен шум' : 'Не подтверждена'), warnings: items.map(item => linked.quiet && item.quiet !== 'confirmed') },
     { name: `Аренда за ${settings.duration} ч`, values: items.map((item) => money(item.total)), kind: "price" },
     { name: "На участника", values: items.map((item) => money(item.perPerson)) },
     { name: "Площадь", values: items.map((item) => `${item.area} м²`) },
@@ -50,7 +56,7 @@ function Comparison({ locations, selected, toggle }) {
   }, []);
 
   return <div className="comparison section">
-    <Link to="/#locations" className="back-link">← Вернуться к локациям</Link>
+    <Link to={fromBrief ? '/brief?' + briefQuery({ ...linked, ...settings }) : '/#locations'} className="back-link">{fromBrief ? '← Вернуться к брифу' : '← Вернуться к локациям'}</Link>
     <header className="comparison-heading">
       <div><div className="eyebrow">Меньше вкладок. Больше ясности.</div><h1>Выберите своё<br /><em>пространство.</em></h1></div>
       <p>Сравните площадки под одну съёмку: от стоимости аренды до света и гримёрной.</p>

@@ -10,6 +10,7 @@ import { readFile, stat } from "node:fs/promises";
 import { dirname, resolve, extname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createMarketplace } from "./marketplace.mjs";
+import { createHelpResponder, containsPrivateData, localHelpSelection } from './assistant.mjs';
 import { rankSpaces, shootScenes, startPeriods } from "../shared/discovery.mjs";
 import { buildStudioOverview, studioDays } from "./studio-overview.mjs";
 
@@ -257,6 +258,7 @@ export async function createApp({
   staticDir = resolve(ROOT, "dist"),
   allowedOrigin = process.env.ALLOWED_ORIGIN,
   production = process.env.NODE_ENV === "production",
+  assistantGenerate = localHelpSelection,
 } = {}) {
   if (
     typeof adminPassword !== "string" ||
@@ -458,6 +460,8 @@ export async function createApp({
     res.end(JSON.stringify(data));
   }
 
+  const answerHelp = createHelpResponder(assistantGenerate);
+  const helpRequests = new Map();
   const marketplace = await createMarketplace({ db, now, fail, textField, requireUser, requireAdmin, jsonBody, send, validateDate, inventoryKey, interval, expire, conflict, audit, bookingDto: staffBookingDto, blockDto });
   async function api(req, res, url) {
     const path = url.pathname;
@@ -470,6 +474,18 @@ export async function createApp({
         return send(res, 503, { ok: false, code: "DATABASE_UNAVAILABLE" });
       }
       return send(res, 200, { ok: true, timezone: "Asia/Almaty", demo: true });
+    }
+    if (path === '/api/assistant' && method === 'POST') {
+      const at = now();
+      for (const [key,value] of helpRequests) if (value.until <= at) helpRequests.delete(key);
+      const key = req.socket.remoteAddress || 'unknown';
+      const rate = helpRequests.get(key) || { count: 0, until: at + 300000 };
+      if (rate.count >= 20 || !helpRequests.has(key) && helpRequests.size >= 1024) fail(429, 'Слишком много вопросов. Попробуйте через несколько минут.', 'RATE_LIMIT');
+      rate.count++; helpRequests.set(key,rate);
+      const body = await jsonBody(req);
+      const question = textField(body.question, 'Вопрос', { min: 3, max: 1000 });
+      if (containsPrivateData(question)) fail(400, 'Уберите телефон, email, пароль и личные ссылки. Помощнику достаточно вопроса о сервисе.', 'PRIVATE_DATA');
+      return send(res, 200, await answerHelp(question));
     }
     if (await marketplace.handle(req, res, path, method)) return;
     const allLocations = await marketplace.catalog();
