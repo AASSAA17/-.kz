@@ -26,6 +26,8 @@ const Admin = React.lazy(() => import("./Admin.jsx"));
 const BookingRoom = React.lazy(() => import("./BookingRoom.jsx"));
 const LocationDetail = React.lazy(() => import("./LocationDetail.jsx"));
 const Director = React.lazy(() => import("./Director.jsx"));
+const Owner = React.lazy(() => import('./Owner.jsx'));
+const BriefSearch = React.lazy(() => import('./BriefSearch.jsx'));
 
 function Header({ path, compareCount }) {
   const [menu, setMenu] = useState(false);
@@ -66,6 +68,7 @@ function Header({ path, compareCount }) {
           <Link to="/discover" className={path === "/discover" ? "active" : ""} aria-current={path === "/discover" ? "page" : undefined} onClick={(event) => {
             if (path === "/discover" && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) event.preventDefault();
           }}>Подбор</Link>
+          <Link to="/brief" className={path === '/brief' ? 'active' : ''}>По брифу</Link>
           <Link to="/planner" className={path === "/planner" ? "active" : ""} aria-current={path === "/planner" ? "page" : undefined} onClick={(event) => {
             if (path === "/planner" && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) event.preventDefault();
           }}>Планировщик</Link>
@@ -93,9 +96,10 @@ function Footer() {
         съёмка<span className="brand-dot">.kz</span>
       </Link>
       <Link to="/director">Режиссёрская</Link>
+      <Link to="/owner">Владельцам площадок</Link>
       <span>© {new Date().getFullYear()} Съёмка.kz</span>
       <Link to="/admin">
-        Кабинет студии <Icon name="diagonal" size={14} />
+        Модерация и управление <Icon name="diagonal" size={14} />
       </Link>
       <a href="/team.html">Команда проекта</a>
     </footer>
@@ -181,6 +185,7 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
     "На открытом воздухе",
     "Сад",
     "Ангар",
+    ...[...new Set(locations.map(l => l.type))].filter(type => !['Лофт','Циклорама','На открытом воздухе','Сад','Ангар'].includes(type)),
   ];
   const timesById = new Map(availability?.locations.map(({ id, times }) => [id, times]));
   const totalDuration = availability?.duration ?? 1;
@@ -357,7 +362,7 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
                 <Link to={detailLink(loc.id)} className="location-card-main">
                 <div className="card-image">
                   <img src={locationImage(loc)} alt={loc.name} loading="lazy" />
-                  <span className="card-type">{loc.type}</span>
+                  <span className="card-type">{loc.type}{loc.demo ? ' · Образец' : ''}</span>
                 </div>
                 <div className="card-body">
                   <div className="card-title">
@@ -403,7 +408,7 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
           </div>
         )}
         <p className="demo-note">
-          Демонстрационный каталог MVP. Фотографии, цены и описания приведены
+          Карточки с пометкой «Образец» приведены
           для знакомства с сервисом.
         </p>
       </section>
@@ -414,7 +419,7 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
           ["Свободное время одинаковое у всех площадок?", "У каждой площадки своё расписание. В планировщике можно выбрать до трёх локаций и включить «Только общие слоты», чтобы увидеть время, которое подходит всем выбранным вариантам."],
           ["Нужно ли платить при оформлении заявки?", "Оплата на сайте не принимается. После отправки заявка ожидает подтверждения администратора и удерживает интервал на два рабочих часа студии. Рабочее время — с 09:00 до 21:00 по Астане."],
           ["Можно ли сохранить подборку для команды?", "Да. Добавьте площадки в сравнение и нажмите «Поделиться сравнением». Ссылка сохранит площадки, длительность, размер команды, бюджет и выбранную дату. В «Режиссёрской» можно дополнительно скачать бриф и шот-лист."],
-          ["Это реальные предложения студий?", "Сейчас сайт работает как учебный MVP: названия, цены и характеристики площадок подготовлены для демонстрации. Они позволяют проверить сценарий подбора и бронирования."],
+          ["Это реальные предложения студий?", "Карточки с пометкой «Образец» помогают познакомиться с сервисом. Площадки владельцев появляются после проверки карточки; цену и расписание ведёт владелец."],
         ].map(([question, answer]) => <details key={question} name="booking-questions"><summary>{question}<Icon name="plus" size={19} /></summary><p>{answer}</p></details>)}</div>
       </section>
       <section className="director-callout section" aria-labelledby="director-callout-title">
@@ -473,7 +478,7 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
             понятным: всё важное о пространстве, времени и цене — в одном месте.
           </p>
           <p>
-            Этот MVP помогает пройти путь от выбора площадки до подтверждения
+            Сервис помогает пройти путь от выбора площадки до подтверждения
             заявки. Без оплаты на сайте и лишних сообщений.
           </p>
           <a href="#locations" className="text-link">
@@ -506,8 +511,10 @@ function App() {
     try { localStorage.setItem("semka-compare-locations", JSON.stringify(selected)); } catch { /* Selection stays available for this visit. */ }
   }, [selected]);
   const [locations, setLocations] = useState([]);
+  const [catalogLoading, setCatalogLoading] = useState(true);
   const [error, setError] = useState("");
   async function load() {
+    setCatalogLoading(true);
     setError("");
     try {
       const d = await api("/locations");
@@ -515,12 +522,13 @@ function App() {
       setSelected((previous) => previous.filter((id) => d.locations.some((loc) => loc.id === id)));
     } catch (e) {
       setError(e.message);
-    }
+    } finally { setCatalogLoading(false); }
   }
   useEffect(() => {
     load();
     const onPath = () => {
       setPath(window.location.pathname);
+      load();
       const params = new URLSearchParams(window.location.search);
       if (window.location.pathname === "/compare" && params.has("locations")) setSelected(comparisonIds(params.get("locations")));
       if (window.location.hash)
@@ -546,6 +554,7 @@ function App() {
     locations.find((l) => String(l.id) === decodePathSegment(detail[1]));
   useEffect(() => {
     const titles = { "/": "Пространство для вашей истории", "/discover": "Подбор под вашу идею", "/director": "Режиссёрская и план съёмки", "/compare": "Сравнение площадок", "/planner": "Расписание площадок", "/login": "Войти", "/profile": "Мои заявки", "/admin": "Кабинет студии" };
+    titles['/owner'] = 'Кабинет владельца'; titles['/brief'] = 'Подбор по брифу';
     document.title = `${loc ? loc.name : status ? "Статус заявки" : titles[path] || "Съёмочные пространства"} — Съёмка.kz`;
   }, [path, loc, Boolean(status)]);
   return (
@@ -556,7 +565,7 @@ function App() {
       </div>
       <Header path={path} compareCount={selected.filter((id) => locations.some((loc) => loc.id === id)).length} />
       <main id="main">
-        {["/login", "/register", "/verify-phone", "/profile"].includes(path) ? (<Auth path={path} />) : path === "/admin" ? (
+        {path === '/owner' ? <React.Suspense fallback={<Loading />}><Owner /></React.Suspense> : path === '/brief' ? <React.Suspense fallback={<Loading />}><BriefSearch selected={selected} toggleCompare={toggleCompare} /></React.Suspense> : ["/login", "/register", "/verify-phone", "/profile"].includes(path) ? (<Auth path={path} />) : path === "/admin" ? (
           <React.Suspense fallback={<Loading text="Открываем кабинет студии…" />}><Admin locations={locations} /></React.Suspense>
         ) : status ? (
           <React.Suspense fallback={<Loading text="Открываем вашу съёмку…" />}><BookingRoom key={status[1]} token={status[1]} locations={locations} /></React.Suspense>
@@ -568,7 +577,7 @@ function App() {
               selected={selected}
               toggleCompare={toggleCompare}
             /></React.Suspense>
-          ) : error ? (
+          ) : catalogLoading ? <Loading /> : error ? (
             <div className="section">
               <ErrorBox>{error}</ErrorBox>
               <button className="button" onClick={load}>

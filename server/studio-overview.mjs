@@ -7,8 +7,8 @@ export function studioDays(date, count = 7) {
   return Array.from({ length: count }, (_, index) => studioDate(first + index * DAY));
 }
 
-export function buildStudioOverview({ catalog, days, records, now }) {
-  const metrics = { capacityHours: catalog.length * days.length * 12, confirmedHours: 0, pendingHours: 0, blockedHours: 0, freeHours: 0, elapsedFreeHours: 0, confirmedValue: 0 };
+export function buildStudioOverview({ catalog, days, records, now, windows = [] }) {
+  const metrics = { capacityHours: 0, confirmedHours: 0, pendingHours: 0, blockedHours: 0, freeHours: 0, elapsedFreeHours: 0, confirmedValue: 0 };
   const grouped = Map.groupBy(records, (row) => `${row.location_id}/${row.date}`);
   const locations = catalog.map((loc) => ({
     id: loc.id,
@@ -19,6 +19,9 @@ export function buildStudioOverview({ catalog, days, records, now }) {
         const time = `${String(index + 9).padStart(2, "0")}:00`;
         const end = `${String(index + 10).padStart(2, "0")}:00`;
         const record = (grouped.get(`${loc.id}/${date}`) || []).find((row) => row.start_time < end && row.end_time > time);
+        const opened = loc.demo !== false || loc.status === 'published' && windows.some(w => w.location_id === loc.id && w.date === date && w.start_time <= time && w.end_time >= end);
+        if (!opened && !record) return { time, end, state: 'closed' };
+        metrics.capacityHours++;
         const past = Date.parse(`${date}T${time}:00+05:00`) <= now;
         const state = record ? record.kind === "block" ? "blocked" : record.status : past ? "past" : "free";
         metrics[{ confirmed: "confirmedHours", pending: "pendingHours", blocked: "blockedHours", past: "elapsedFreeHours", free: "freeHours" }[state]]++;

@@ -481,6 +481,14 @@ test("cross origin mutations are denied even with a valid admin session; respons
   assert.equal(health.headers.get("x-content-type-options"), "nosniff");
   assert.equal(health.headers.get("referrer-policy"), "no-referrer");
   assert.equal(health.headers.get("cache-control"), "no-store");
+  const originalPing = f.app.db.ping, originalPrepare = f.app.db.prepare;
+  try {
+    f.app.db.ping = async () => { throw new Error('isolated readiness failure'); };
+    f.app.db.prepare = () => { throw new Error('catalog must not run before health'); };
+    const unavailable = await f.api('/api/health');
+    assert.equal(unavailable.status,503);
+    assert.equal(unavailable.data.code,'DATABASE_UNAVAILABLE');
+  } finally { f.app.db.ping = originalPing; f.app.db.prepare = originalPrepare; }
 });
 
 test("static frontend routes work without exposing source files or dotfiles", async (t) => {

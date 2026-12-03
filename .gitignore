@@ -10,3 +10,6 @@ logs/
 Thumbs.db
 coverage/
 .vite/
+__pycache__/
+.venv/
+outputs/

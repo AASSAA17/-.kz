@@ -9,7 +9,7 @@ import {
 import { readFile, stat } from "node:fs/promises";
 import { dirname, resolve, extname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { locations } from "./locations.mjs";
+import { createMarketplace } from "./marketplace.mjs";
 import { rankSpaces, shootScenes, startPeriods } from "../shared/discovery.mjs";
 import { buildStudioOverview, studioDays } from "./studio-overview.mjs";
 
@@ -142,7 +142,7 @@ function availabilityQuery(params, at) {
   return { date, duration: Number(rawDuration) };
 }
 
-function availableSlots(date, duration, at, occupied) {
+function availableSlots(date, duration, at, occupied, windows = null) {
   const slots = [];
   for (let hour = 9; hour + duration <= 21; hour++) {
     const time = String(hour).padStart(2, "0") + ":00";
@@ -150,14 +150,15 @@ function availableSlots(date, duration, at, occupied) {
     slots.push({
       time,
       available: startMillis(date, time) > at &&
+        (windows === null || windows.some(w => w.start_time <= time && w.end_time >= end)) &&
         !occupied.some((item) => item.start_time < end && item.end_time > time),
     });
   }
   return slots;
 }
 
-function sendCalendar(res, row) {
-  const booking = publicBooking(row);
+function sendCalendar(res, row, catalog) {
+  const booking = bookingDto(row, catalog);
   const timestamp = (ms) => iso(ms).replace(/[-:]|\.\d{3}/g, "");
   const name = booking.locationName.replace(/\\/g, "\\\\")
     .replace(/\r\n|\r|\n/g, "\\n").replace(/[,;]/g, "\\$&");
@@ -206,7 +207,7 @@ function interval(body, now) {
   };
 }
 
-function publicBooking(row) {
+function bookingDto(row, locations = []) {
   return {
     id: row.id,
     publicToken: row.public_token,
@@ -223,9 +224,9 @@ function publicBooking(row) {
     createdAt: row.created_at,
   };
 }
-function adminBooking(row) {
+function staffBookingDto(row, locations = []) {
   return {
-    ...publicBooking(row),
+    ...bookingDto(row, locations),
     name: row.name,
     phone: row.phone,
     comment: row.comment,
@@ -233,7 +234,7 @@ function adminBooking(row) {
     updatedAt: row.updated_at,
   };
 }
-function blockDto(row) {
+function blockDto(row, locations = []) {
   return {
     id: row.id,
     locationId: row.location_id,
@@ -330,19 +331,17 @@ export async function createApp({
         [inventoryKey(day.location_id, day.date)],
       );
   }
-  function location(value) {
-    const result = locations.find((l) => l.id === value || l.slug === value);
-    if (!result) fail(404, "Локация не найдена.", "LOCATION_NOT_FOUND");
-    return result;
-  }
   async function availabilitySnapshot(from, through, at) {
     const occupied = await db.prepare(
       "SELECT date,location_id,start_time,end_time FROM bookings WHERE date BETWEEN ? AND ? AND status IN ('pending','confirmed') AND (status='confirmed' OR expires_at>?) UNION ALL SELECT date,location_id,start_time,end_time FROM blocks WHERE date BETWEEN ? AND ?",
     ).all(from, through, iso(at), from, through);
-    return Map.groupBy(occupied, (item) => `${item.date}/${item.location_id}`);
+    const snapshot = Map.groupBy(occupied, (item) => `${item.date}/${item.location_id}`);
+    snapshot.windows = await db.prepare('SELECT * FROM listing_windows WHERE date BETWEEN ? AND ?').all(from, through);
+    snapshot.managed = new Set((await db.prepare('SELECT id FROM listings WHERE owner_id IS NOT NULL').all()).map(row => row.id));
+    return snapshot;
   }
   function freeTimes(snapshot, id, date, duration, at) {
-    return availableSlots(date, duration, at, snapshot.get(`${date}/${id}`) ?? [])
+    return availableSlots(date, duration, at, snapshot.get(`${date}/${id}`) ?? [], snapshot.managed.has(id) ? snapshot.windows.filter(w => w.location_id === id && w.date === date) : null)
       .filter((slot) => slot.available).map((slot) => slot.time);
   }
   async function conflict(tx, locationId, date, start, end) {
@@ -459,6 +458,7 @@ export async function createApp({
     res.end(JSON.stringify(data));
   }
 
+  const marketplace = await createMarketplace({ db, now, fail, textField, requireUser, requireAdmin, jsonBody, send, validateDate, inventoryKey, interval, expire, conflict, audit, bookingDto: staffBookingDto, blockDto });
   async function api(req, res, url) {
     const path = url.pathname;
     const method = req.method;
@@ -471,8 +471,41 @@ export async function createApp({
       }
       return send(res, 200, { ok: true, timezone: "Asia/Almaty", demo: true });
     }
+    if (await marketplace.handle(req, res, path, method)) return;
+    const allLocations = await marketplace.catalog();
+    const locations = allLocations.filter(l => l.status === 'published').map(marketplace.publicLocation);
+    const publicBooking = row => bookingDto(row, allLocations);
+    const adminBooking = row => staffBookingDto(row, allLocations);
+    const blockView = row => blockDto(row, allLocations);
+    function location(value) {
+      const result = locations.find(l => l.id === value || l.slug === value);
+      if (!result) fail(404, 'Локация не найдена.', 'LOCATION_NOT_FOUND');
+      return result;
+    }
     if (method === "GET" && path === "/api/locations")
       return send(res, 200, { locations });
+    if (method === 'GET' && path === '/api/brief') {
+      const at = now(); const { date, duration } = availabilityQuery(url.searchParams, at);
+      const integer = (key, min, max) => { const raw = url.searchParams.get(key) || ''; const value = Number(raw); if (!/^\d+$/.test(raw) || !Number.isSafeInteger(value) || value < min || value > max) fail(400, 'Проверьте бюджет и размер команды.', 'VALIDATION'); return value; };
+      const budget = integer('budget', 0, 9999999), crew = integer('crew', 1, 25);
+      const quiet = url.searchParams.get('quiet') === 'true';
+      const time = url.searchParams.get('time') || '';
+      if (time && !/^(09|1\d|20):00$/.test(time)) fail(400, 'Проверьте желаемое время.', 'INVALID_TIME');
+      const snapshot = await availabilitySnapshot(date, date, at);
+      const candidates = locations.filter(l => l.capacity >= crew && (url.searchParams.get('demo') === 'true' || !l.demo)).flatMap(l => {
+        const times = freeTimes(snapshot, l.id, date, duration, at);
+        if (!times.length) return [];
+        const nearest = time ? [...times].sort((a,b) => Math.abs(Number(a.slice(0,2))-Number(time.slice(0,2))) - Math.abs(Number(b.slice(0,2))-Number(time.slice(0,2))) || a.localeCompare(b))[0] : times[0];
+        const total = l.price * duration, compromises = [];
+        if (budget && total > budget) compromises.push(`На ${new Intl.NumberFormat('ru-KZ').format(total-budget)} ₸ выше бюджета`);
+        if (quiet && l.quiet !== 'confirmed') compromises.push(l.quiet === 'no' ? 'Владелец указал: тишины нет' : 'Тишина не подтверждена владельцем');
+        if (time && nearest !== time) compromises.push(`Вместо ${time} свободно в ${nearest}`);
+        return [{ ...l, total, times, time: nearest, exact: !compromises.length, compromises,
+          reasons: [`Есть ${duration} ч. подряд ${date} в ${nearest}`, `Команда ${crew} чел., вместимость ${l.capacity}`, `${l.price} ₸ × ${duration} ч. = ${total} ₸`, l.quiet === 'confirmed' ? 'Тишина подтверждена владельцем' : l.quiet === 'no' ? 'Тишины нет' : 'Тишина не подтверждена владельцем'] }];
+      }).sort((a,b) => a.compromises.length-b.compromises.length || a.total-b.total || a.id.localeCompare(b.id));
+      const exact = candidates.filter(l => l.exact);
+      return send(res, 200, { checkedAt: iso(at), criteria: { date, duration, budget, crew, quiet, time }, exactCount: exact.length, locations: (exact.length ? exact : candidates).slice(0,3) });
+    }
     if (method === "GET" && path === "/api/locations/match") {
       const at = now();
       const { date, duration } = availabilityQuery(url.searchParams, at);
@@ -560,19 +593,21 @@ export async function createApp({
       const loc = location(availability[1]);
       const at = now();
       const { date, duration } = availabilityQuery(url.searchParams, at);
-      const occupied = await db.transaction(
+      const snapshot = await db.transaction(
         async (tx) => {
           await expire(tx, loc.id, date, at);
-          return tx
+          const occupied = await tx
             .prepare(
               "SELECT start_time,end_time FROM bookings WHERE location_id=? AND date=? AND status IN ('pending','confirmed') UNION ALL SELECT start_time,end_time FROM blocks WHERE location_id=? AND date=?",
             )
             .all(loc.id, date, loc.id, date);
+          const windows = loc.demo ? null : await tx.prepare('SELECT * FROM listing_windows WHERE location_id=? AND date=?').all(loc.id, date);
+          return { occupied, windows };
         },
         [inventoryKey(loc.id, date)],
       );
       return send(res, 200, {
-        date, slots: availableSlots(date, duration, at, occupied), closingTime: "21:00",
+        date, slots: availableSlots(date, duration, at, snapshot.occupied, snapshot.windows), closingTime: "21:00",
       });
     }
     if (method === "POST" && path === "/api/bookings") {
@@ -622,6 +657,7 @@ export async function createApp({
         phone,
         comment,
         consent: true,
+        ...(body.expectedTotal === undefined ? {} : { expectedTotal: body.expectedTotal }),
       };
       const payloadHash = digest(JSON.stringify(payload));
       const result = await db.transaction(
@@ -646,6 +682,12 @@ export async function createApp({
           }
           const at = now();
           const slot = interval(body, at);
+          const currentListing = await tx.prepare("SELECT * FROM listings WHERE id=? AND status='published'").get(loc.id);
+          if (!currentListing) fail(409, 'Площадка снята с публикации. Выберите другую.', 'LISTING_UNAVAILABLE');
+          const currentLocation = JSON.parse(currentListing.data_json);
+          if (currentListing.owner_id && !await tx.prepare('SELECT location_id FROM listing_windows WHERE location_id=? AND date=? AND start_time<=? AND end_time>=?').get(loc.id, slot.date, slot.startTime, slot.endTime)) fail(409, 'Владелец не открыл это время.', 'SLOT_UNAVAILABLE');
+          if (currentLocation.price !== loc.price) fail(409, 'Тариф изменился. Обновите карточку перед бронированием.', 'PRICE_CHANGED');
+          if (body.expectedTotal !== undefined && (!Number.isSafeInteger(body.expectedTotal) || body.expectedTotal !== currentLocation.price * slot.duration)) fail(409, 'Итоговая цена изменилась. Обновите карточку и проверьте условия.', 'PRICE_CHANGED');
           await expire(tx, loc.id, slot.date, at);
           if (
             await conflict(tx, loc.id, slot.date, slot.startTime, slot.endTime)
@@ -700,7 +742,7 @@ export async function createApp({
               .get(id),
           };
         },
-        [`idempotency:${key}`, inventoryKey(loc.id, body.date)],
+        [`idempotency:${key}`, inventoryKey(loc.id, body.date), `listing:${loc.id}`],
       );
       if (result.replay) res.setHeader("Idempotency-Replayed", "true");
       return send(res, result.replay ? 200 : 201, {
@@ -740,7 +782,7 @@ export async function createApp({
       if (publicRead[2]) {
         if (booking.status !== "confirmed")
           fail(409, "Календарь доступен после подтверждения бронирования.", "BOOKING_NOT_CONFIRMED");
-        return sendCalendar(res, booking);
+        return sendCalendar(res, booking, allLocations);
       }
       if (booking.status === "pending")
         booking = await db.transaction(
@@ -917,7 +959,8 @@ export async function createApp({
         const records = await db.prepare(
           "SELECT id,location_id,date,start_time,end_time,status,total_price,expires_at,'booking' AS kind FROM bookings WHERE date BETWEEN ? AND ? AND status IN ('pending','confirmed') AND (status='confirmed' OR expires_at>?) UNION ALL SELECT id,location_id,date,start_time,end_time,'blocked' AS status,0 AS total_price,NULL AS expires_at,'block' AS kind FROM blocks WHERE date BETWEEN ? AND ?",
         ).all(days[0], days.at(-1), iso(at), days[0], days.at(-1));
-        return send(res, 200, buildStudioOverview({ catalog: locations, days, records, now: at }));
+        const windows = await db.prepare('SELECT * FROM listing_windows WHERE date BETWEEN ? AND ?').all(days[0], days.at(-1));
+        return send(res, 200, buildStudioOverview({ catalog: allLocations, days, records, now: at, windows }));
       }
       if (method === "GET" && path === "/api/admin/bookings") {
         const status = url.searchParams.get("status") || "";
@@ -1014,7 +1057,7 @@ export async function createApp({
             await db
               .prepare("SELECT * FROM blocks ORDER BY date,start_time")
               .all()
-          ).map(blockDto),
+          ).map(blockView),
         });
       if (method === "POST" && path === "/api/admin/blocks") {
         const body = await jsonBody(req);
@@ -1062,7 +1105,7 @@ export async function createApp({
           },
           [inventoryKey(loc.id, body.date)],
         );
-        return send(res, 201, { block: blockDto(block) });
+        return send(res, 201, { block: blockView(block) });
       }
       const blockDelete = path.match(/^\/api\/admin\/blocks\/([a-f0-9-]{36})$/);
       if (method === "DELETE" && blockDelete) {
@@ -1119,7 +1162,7 @@ export async function createApp({
     );
     res.setHeader(
       "Content-Security-Policy",
-      "default-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'",
+      "default-src 'self'; img-src 'self' https: data:; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'",
     );
     try {
       const url = new URL(req.url, "http://localhost");

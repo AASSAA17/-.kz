@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { api, money, dateLabel, astanaDate, statusLabels } from "./lib";
 import { Icon, ErrorBox, Loading, Status, Link } from "./ui";
 import StudioOverview from "./StudioOverview";
+import ListingModeration from './ListingModeration';
 import StudioAudit from "./StudioAudit";
 import { downloadBookings } from "./studio-export.mjs";
 import "./studio-admin.css";
@@ -235,6 +236,7 @@ export default function Admin({ locations }) {
           <b>{blocks.length}</b>
         </div>
       </div>}
+      <ListingModeration />
       <nav className="admin-tabs" aria-label="Разделы кабинета">
         <button className={tab === "overview" ? "selected" : ""} aria-pressed={tab === "overview"} onClick={() => chooseTab("overview")}><Icon name="grid" size={16} /> Обзор студии</button>
         <button

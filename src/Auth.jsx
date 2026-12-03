@@ -33,7 +33,7 @@ function AccountForm({ path }) {
       } else if (isVerify) {
         await api("/auth/verify-phone", { method: "POST", body: JSON.stringify({ email: f.get("email"), code: f.get("code") }) });
         sessionStorage.removeItem("devCode"); sessionStorage.removeItem("verifyEmail");
-        setMessage("Демонстрационный код принят. Теперь можно войти в аккаунт.");
+        setMessage("Код принят. Теперь можно войти в аккаунт.");
       } else {
         await api("/auth/login", { method: "POST", body: JSON.stringify({ email: f.get("email"), password: f.get("password") }) });
         navigate("/profile");
@@ -43,21 +43,21 @@ function AccountForm({ path }) {
   }
   const disabled = (isRegister || isVerify) && config && !config.registrationEnabled;
   return <section className="login-section section"><div className="login-card">
-    <h1>{isRegister ? "Регистрация" : isVerify ? "Демонстрационное подтверждение" : "Вход в личный кабинет"}</h1>
+    <h1>{isRegister ? "Регистрация" : isVerify ? "Подтверждение аккаунта" : "Вход в личный кабинет"}</h1>
     {error && <ErrorBox>{error}</ErrorBox>}
     {!config ? <><Loading /><button className="button" onClick={() => { setError(""); api("/auth/config").then(setConfig).catch(e=>setError(e.message)); }}>Повторить загрузку</button></> : disabled ? <>
       <p>SMS-подтверждение ещё не подключено, поэтому регистрация временно недоступна. Для выбора локации и отправки заявки аккаунт не требуется.</p>
       <Link to="/#locations" className="button primary full">Выбрать локацию</Link>
       <p><Link to="/login">Уже есть аккаунт? Войти</Link></p>
     </> : <form onSubmit={submit}>
-      <p>{isRegister ? "Создайте учебный аккаунт: новые заявки, отправленные после входа, появятся в кабинете." : isVerify ? "SMS не отправляется. Используйте показанный ниже локальный код в течение пяти минут. Это не проверка владения телефоном." : "Войдите, чтобы увидеть заявки, отправленные из вашего аккаунта."}</p>
-      {isRegister && <p className="panel-note">Локальный учебный режим. Используйте вымышленные контактные данные. Пароль: 12–128 символов, буквы, цифры и специальный символ.</p>}
+      <p>{isRegister ? "Создайте аккаунт: новые заявки, отправленные после входа, появятся в кабинете." : isVerify ? "SMS не отправляется. Используйте показанный ниже одноразовый код в течение пяти минут. Это не проверка владения телефоном." : "Войдите, чтобы увидеть заявки, отправленные из вашего аккаунта."}</p>
+      {isRegister && <p className="panel-note">Пока SMS не подключены, используйте вымышленные контактные данные. Пароль: 12–128 символов, буквы, цифры и специальный символ.</p>}
       {message ? <><p className="success" role="status">{message}</p><Link to="/login" className="button primary full">Перейти ко входу</Link></> : <>
         {isRegister && <><Field label="Имя" name="firstName" minLength={2} maxLength={60} autoComplete="given-name" /><Field label="Фамилия" name="lastName" minLength={2} maxLength={60} autoComplete="family-name" /><Field label="Телефон Казахстана" name="phone" type="tel" placeholder="+7 700 000 00 00" autoComplete="tel" maxLength={25} /></>}
         <Field label="Email" name="email" type="email" autoComplete="email" maxLength={254} defaultValue={isVerify ? sessionStorage.getItem("verifyEmail") || "" : undefined} />
         {!isVerify && <><Field label="Пароль" name="password" type="password" minLength={isRegister ? 12 : undefined} maxLength={128} autoComplete={isRegister ? "new-password" : "current-password"} />{isRegister && <Field label="Повторите пароль" name="passwordRepeat" type="password" minLength={12} maxLength={128} autoComplete="new-password" />}</>}
-        {isVerify && <><Field label="Код из шести цифр" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} />{sessionStorage.getItem("devCode") && <p className="panel-note">Локальный код: <strong>{sessionStorage.getItem("devCode")}</strong></p>}<p className="panel-note">Код истёк или потерян? Это ограничение учебного режима: повторная отправка пока не реализована. Для бронирования используйте каталог без регистрации.</p></>}
-        {isRegister && <label className="check"><input name="consent" type="checkbox" required /> Согласен на сохранение введённых данных для учебного аккаунта на этом стенде. Реальные персональные данные не ввожу.</label>}
+        {isVerify && <><Field label="Код из шести цифр" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} />{sessionStorage.getItem("devCode") && <p className="panel-note">Код подтверждения: <strong>{sessionStorage.getItem("devCode")}</strong></p>}<p className="panel-note">Код истёк или потерян? Повторная отправка кода пока недоступна. Для бронирования используйте каталог без регистрации.</p></>}
+        {isRegister && <label className="check"><input name="consent" type="checkbox" required /> Согласен на сохранение введённых данных для работы аккаунта. Реальные персональные данные не ввожу.</label>}
         <button className="button primary full" disabled={busy}>{busy ? "Подождите…" : isRegister ? "Зарегистрироваться" : isVerify ? "Подтвердить код" : "Войти"}</button>
       </>}
       {!isVerify && <p>{isRegister ? <Link to="/login">Уже есть аккаунт? Войти</Link> : config.registrationEnabled ? <Link to="/register">Нет аккаунта? Зарегистрироваться</Link> : "Новые аккаунты на этом стенде пока недоступны."}</p>}
@@ -84,7 +84,7 @@ function Profile() {
     {error && <><ErrorBox>{error}</ErrorBox><p><Link to="/login">Перейти ко входу</Link></p></>}
     {!user && busy ? <Loading /> : user && <><p>{user.firstName} {user.lastName}<br />{user.email} · {user.phone}</p><div className="profile-heading"><h2>Мои заявки</h2><button className="button" disabled={busy} onClick={load}>{busy ? "Обновляем…" : "Обновить"}</button></div><p className="panel-note">Здесь видны заявки, отправленные после входа в аккаунт. Для гостевых заявок используйте сохранённую личную ссылку.</p>
       {bookings.length ? <div className="profile-bookings">{bookings.map(b => <article className="profile-booking" key={b.id}><h3>{b.locationName}</h3><Status value={b.status} /><p>{dateLabel(b.date)} · {b.startTime}–{b.endTime}<br />{money(b.totalPrice)}</p><Link className="text-link" to={`/booking/${b.publicToken}`}>Открыть заявку →</Link></article>)}</div> : <p>Заявок пока нет. Выберите площадку и отправьте первую заявку.</p>}
-      <Link to="/#locations" className="button primary">Выбрать локацию</Link></>}
+      <div className="market-actions"><Link to="/#locations" className="button primary">Выбрать локацию</Link><Link to="/owner" className="button">Кабинет владельца</Link></div></>}
     {!user && !busy && <button className="button" onClick={load}>Повторить загрузку</button>}
   </section>;
 }

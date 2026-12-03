@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { AT, fixture, input } from "./helpers.mjs";
 import { postgresConfig } from "../server/storage.mjs";
+import { exerciseMarketplace } from './marketplace-checks.mjs';
 
 // Opt-in only: use a disposable PostgreSQL database/Neon branch, never production.
 // No DATABASE_URL fallback. Every write and cleanup is confined to a new schema.
@@ -55,6 +56,7 @@ test("PostgreSQL: independent instances share durable, race-safe inventory", {
   const b = await fixture(t, options);
   apps.push(b);
   assert.notEqual(a.app.db, b.app.db, "The race must use separate database adapters/pools");
+  await t.test('marketplace across independent PostgreSQL instances', async st => exerciseMarketplace(st,a,b));
   for (const app of [a, b]) {
     const result = await app.app.db.prepare("SELECT current_schema() AS schema").get();
     assert.equal(result.schema, schema, "Application queries must use only the isolated test schema");

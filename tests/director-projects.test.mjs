@@ -6,6 +6,9 @@ import { locations } from "../server/locations.mjs";
 import { astanaDate } from "../src/lib.js";
 
 test("legacy brief migrates with shots and exact timing; library bounds, deduplicates and strips unknown fields", () => {
+  const ownerLocationId = randomUUID();
+  assert.equal(normalizeBrief({ locationId: ownerLocationId }).locationId, ownerLocationId);
+  assert.equal(normalizeBrief({ locationId: 'a'.repeat(48) }).locationId, '', 'A private booking token must not become a public location ID in an exported plan');
   const legacy = { title: "Старая история", date: "2026-01-03", duration: 3, locationId: "garden", phone: "private phone", shots: [{ id: "one", text: "Первый кадр", done: true }, { id: "one", text: "Дубликат" }], dayPlan: { start: "15:00", tasks: [{ id: "setup", title: "Свет", minutes: 30 }], prepared: ["gear"] } };
   const library = normalizeLibrary(null, JSON.stringify(legacy));
   assert.equal(library.projects.length, 1);

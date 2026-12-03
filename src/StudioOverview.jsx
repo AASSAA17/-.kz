@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { api, astanaDate, dateLabel, money } from "./lib";
 import { ErrorBox, Icon, Loading, Status } from "./ui";
 
-const stateLabels = { confirmed: "Подтверждено", pending: "Удержание", blocked: "Закрыто", free: "Свободно", past: "Прошло" };
+const stateLabels = { confirmed: "Подтверждено", pending: "Удержание", blocked: "Закрыто", closed: 'Владелец не открыл часы', free: "Свободно", past: "Прошло" };
 const shortDate = (date) => new Date(`${date}T12:00:00+05:00`).toLocaleDateString("ru-RU", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Almaty" });
 const validDate = (date) => /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= "1000-01-01" && date <= "9998-12-31" && Number.isFinite(Date.parse(date + "T00:00:00Z")) && new Date(date + "T00:00:00Z").toISOString().slice(0, 10) === date;
 

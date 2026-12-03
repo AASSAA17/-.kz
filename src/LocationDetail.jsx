@@ -172,6 +172,7 @@ export default function LocationDetail({ location, selected, toggleCompare }) {
       date,
       startTime: time,
       duration,
+      expectedTotal: location.price * duration,
       ...contact.values,
       consent,
     };
@@ -193,6 +194,7 @@ export default function LocationDetail({ location, selected, toggleCompare }) {
         forgetChoice(location.id);
         goStep(1);
         setRefresh((v) => v + 1);
+        if (e.code === 'PRICE_CHANGED') setSubmitError(e.message + ' Перезагрузите страницу, чтобы увидеть новый тариф.');
       }
     } finally {
       mutationLock.current = false;
@@ -213,7 +215,7 @@ export default function LocationDetail({ location, selected, toggleCompare }) {
           <h1>{location.name}</h1>
           <p>
             <Icon name="pin" size={17} />
-            {location.address || "Астана · демонстрационная локация"}
+            {location.address || "Астана, образец карточки"}
           </p>
           <button className="button detail-compare" aria-pressed={selected.includes(location.id)} disabled={!selected.includes(location.id) && selected.length >= COMPARE_LIMIT} onClick={() => toggleCompare(location.id)}>
             <Icon name={selected.includes(location.id) ? "check" : "compare"} size={17} />{selected.includes(location.id) ? "Площадка в сравнении" : selected.length >= COMPARE_LIMIT ? "В сравнении уже 3 площадки" : "Добавить к сравнению"}
@@ -223,7 +225,8 @@ export default function LocationDetail({ location, selected, toggleCompare }) {
       <nav className="detail-section-nav" aria-label="О площадке"><a href="#space">Пространство</a><a href="#amenities">Удобства</a><a href="#booking">Дата и время <Icon name="arrow" size={14} /></a>{selected.includes(location.id) && <Link to="/compare"><Icon name="compare" size={14} /> Открыть сравнение</Link>}</nav>
       <div className="detail-grid">
         <div id="space">
-          <PhotoViewer src={locationImage(location)} name={location.name} />
+          <PhotoViewer src={locationImage(location)} name={location.name} demo={location.demo !== false} />
+          {location.demo === false && location.gallery?.length > 1 && <div className="location-gallery">{location.gallery.slice(1).map(photo => <a href={photo} key={photo} target="_blank" rel="noopener noreferrer"><img src={photo} alt={`${location.name}, дополнительный ракурс`} loading="lazy" /></a>)}</div>}
           <div className="detail-specs">
             <span>
               <Icon name="grid" />
@@ -235,11 +238,12 @@ export default function LocationDetail({ location, selected, toggleCompare }) {
             </span>
             <span>
               <Icon name="clock" />
-              09:00 — 21:00
+              {location.demo ? '09:00 — 21:00' : 'По расписанию владельца'}
             </span>
           </div>
           <h2 className="small-heading">Характер пространства</h2>
           <p className="detail-description">{location.description}</p>
+          {location.demo === false && <><h3>Входит в аренду</h3><p>{location.included?.join(', ') || 'Владелец не указал комплектацию'}</p><p><strong>Тишина для записи:</strong> {location.quiet === 'confirmed' ? 'Подтверждена владельцем' : location.quiet === 'no' ? 'Владелец предупредил о шуме' : 'Не подтверждена владельцем'}</p>{location.video && <a className="text-link" href={location.video} target="_blank" rel="noopener noreferrer">Видео от входа до зоны съёмки ↗</a>}</>}
           <h3 id="amenities">Всё для вашего кадра</h3>
           <div className="amenities">
             {location.amenities?.map((a) => (
@@ -254,12 +258,12 @@ export default function LocationDetail({ location, selected, toggleCompare }) {
             <p>
               Аренда от одного часа. Время указано по Астане (UTC+5). Заявка
               временно удерживает выбранный интервал на 2 рабочих часа студии.
-              Бронирование действует после подтверждения администратора.
+              Бронирование действует после подтверждения владельца или администратора.
             </p>
             <p>
-              Оплата на сайте не требуется. В этой версии используется
-              демонстрационный каталог.
+              {location.demo ? 'Образец карточки для знакомства с сервисом. Реальная аренда по этой карточке недоступна.' : 'Карточка предоставлена владельцем. Оплата внутри платформы пока не подключена.'}
             </p>
+            {location.demo === false && <p className="location-rules">{location.rules}</p>}
             <Link className="text-link" to={"/planner?" + new URLSearchParams({ date, duration, locations: location.id })}>
               Посмотреть свободное время на неделю <Icon name="arrow" size={16} />
             </Link>

@@ -45,6 +45,21 @@ function schemaSql(kind) {
       token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       expires_at BIGINT NOT NULL, created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS owner_profiles (
+      user_id TEXT PRIMARY KEY REFERENCES users(id), business_name TEXT NOT NULL,
+      business_type TEXT NOT NULL CHECK(business_type IN ('ip','organization')), created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS listings (
+      id TEXT PRIMARY KEY, owner_id TEXT REFERENCES users(id),
+      status TEXT NOT NULL CHECK(status IN ('draft','pending','published','rejected')),
+      data_json TEXT NOT NULL, moderation_note TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS listings_owner ON listings(owner_id,status);
+    CREATE TABLE IF NOT EXISTS listing_windows (
+      location_id TEXT NOT NULL REFERENCES listings(id), date TEXT NOT NULL,
+      start_time TEXT NOT NULL, end_time TEXT NOT NULL,
+      PRIMARY KEY(location_id,date)
+    );
     CREATE INDEX IF NOT EXISTS user_sessions_user ON user_sessions(user_id,expires_at);
     CREATE TABLE IF NOT EXISTS auth_rate_limits (
       throttle_key TEXT PRIMARY KEY, failures INTEGER NOT NULL, reset_at BIGINT NOT NULL
