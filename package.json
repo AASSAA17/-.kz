@@ -13,10 +13,12 @@
     "start": "node --env-file-if-exists=.env server/index.mjs",
     "test": "node --test tests/*.test.mjs",
     "lab9": "node scripts/build-lz9.mjs",
-    "lint": "eslint . --max-warnings 0"
+    "lint": "eslint . --max-warnings 0",
+    "notifications:check": "node --env-file-if-exists=.env scripts/check-notifications.mjs"
   },
   "dependencies": {
     "jose": "6.2.19",
+    "nodemailer": "10.6.3",
     "pg": "8.23.0",
     "react": "19.3.0",
     "react-dom": "19.3.0"

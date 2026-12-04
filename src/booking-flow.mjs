@@ -3,12 +3,14 @@ export function validateContact(input) {
   const name = typeof input.name === "string" ? input.name.trim() : "";
   const rawPhone = typeof input.phone === "string" ? input.phone.trim() : "";
   const comment = typeof input.comment === "string" ? input.comment.trim() : "";
+  const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
   const digits = rawPhone.replace(/\D/g, "");
   const errors = {};
+  if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) errors.email = 'Проверьте email для уведомлений.';
   if (name.length < 2 || name.length > 80 || controls.test(name)) errors.name = "Введите имя: от 2 до 80 символов.";
   if (rawPhone.length > 25 || !/^\+?[\d\s()-]+$/.test(rawPhone) || !/^[78]\d{10}$/.test(digits)) errors.phone = "Укажите телефон в формате +7 700 123 45 67.";
   if (comment.length > 1000 || controls.test(comment)) errors.comment = "Комментарий — до 1000 символов, без служебных знаков.";
-  return { errors, values: { name, phone: errors.phone ? rawPhone : `+7${digits.slice(1)}`, comment }, valid: Object.keys(errors).length === 0 };
+  return { errors, values: { name, phone: errors.phone ? rawPhone : `+7${digits.slice(1)}`, comment, ...(email ? {email} : {}) }, valid: Object.keys(errors).length === 0 };
 }
 
 export function displayPhone(value) {

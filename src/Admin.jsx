@@ -3,6 +3,7 @@ import { api, money, dateLabel, astanaDate, statusLabels } from "./lib";
 import { Icon, ErrorBox, Loading, Status, Link } from "./ui";
 import StudioOverview from "./StudioOverview";
 import ListingModeration from './ListingModeration';
+import NotificationPanel from './NotificationPanel';
 import StudioAudit from "./StudioAudit";
 import { downloadBookings } from "./studio-export.mjs";
 import "./studio-admin.css";
@@ -254,6 +255,7 @@ export default function Admin({ locations }) {
           Закрытое время
         </button>
         <button className={tab === "audit" ? "selected" : ""} aria-pressed={tab === "audit"} onClick={() => chooseTab("audit")}><Icon name="clock" size={16} /> Журнал изменений</button>
+        <button className={tab === 'notifications'?'selected':''} aria-pressed={tab==='notifications'} onClick={()=>chooseTab('notifications')}><Icon name="message" size={16}/> Уведомления</button>
       </nav>
       <ErrorBox>{error}</ErrorBox>
       {notice && (
@@ -261,8 +263,8 @@ export default function Admin({ locations }) {
           {notice}
         </div>
       )}
-      <div className="studio-section-heading"><h2 ref={sectionHeading} tabIndex={-1}>{({ overview: "Загрузка и расписание", bookings: "Заявки на съёмку", blocks: "Управление закрытым временем", audit: "История действий" })[tab]}</h2>{ready && tab === "bookings" && <button className="button" disabled={!visible.length || busy} onClick={() => downloadBookings(visible)}><Icon name="download" size={16} /> Скачать CSV</button>}</div>
-      {!ready ? <Loading text="Загружаем данные студии…" /> : tab === "overview" ? <StudioOverview revision={revision} onBooking={openBooking} onBlockTime={openBlockTime} onAuthError={() => setAuth(false)} /> : tab === "audit" ? <StudioAudit revision={revision} onAuthError={() => setAuth(false)} /> : tab === "bookings" ? (
+      <div className="studio-section-heading"><h2 ref={sectionHeading} tabIndex={-1}>{({ overview: "Загрузка и расписание", bookings: "Заявки на съёмку", blocks: "Управление закрытым временем", audit: "История действий", notifications: "Email и SMS" })[tab]}</h2>{ready && tab === "bookings" && <button className="button" disabled={!visible.length || busy} onClick={() => downloadBookings(visible)}><Icon name="download" size={16} /> Скачать CSV</button>}</div>
+      {!ready ? <Loading text="Загружаем данные студии…" /> : tab === 'notifications' ? <NotificationPanel/> : tab === "overview" ? <StudioOverview revision={revision} onBooking={openBooking} onBlockTime={openBlockTime} onAuthError={() => setAuth(false)} /> : tab === "audit" ? <StudioAudit revision={revision} onAuthError={() => setAuth(false)} /> : tab === "bookings" ? (
         <>
           <div className="admin-filters">
             <label className="search-field">

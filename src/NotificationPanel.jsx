@@ -1,0 +1,11 @@
+import React,{useEffect,useState} from 'react';
+import {api} from './lib';
+import {ErrorBox,Loading} from './ui';
+import './notifications.css';
+const statuses={queued:'Ожидает отправки',processing:'Передаём сервису',accepted:'Принято сервисом отправки',failed:'Не удалось отправить',uncertain:'Результат отправки неизвестен',superseded:'Уведомление устарело'};
+const kinds={registered:'Создание аккаунта',created:'Получение заявки',confirmed:'Подтверждение брони',cancelled:'Отмена заявки',rejected:'Отказ владельца',expired:'Истечение ожидания'};
+export default function NotificationPanel({token}) {
+  const [data,setData]=useState(null),[error,setError]=useState(''),[revision,setRevision]=useState(0);
+  useEffect(()=>{const controller=new AbortController();api(token?'/bookings/'+token+'/notifications':'/admin/notifications',{signal:controller.signal}).then(value=>{if(!controller.signal.aborted){setData(value);setError('');}}).catch(e=>{if(!controller.signal.aborted)setError(e.message);});return()=>controller.abort();},[token,revision]);
+  return <section className="notification-panel"><div className="notification-heading"><h3>Уведомления</h3><button type="button" className="button" onClick={()=>setRevision(v=>v+1)}>Обновить</button></div><ErrorBox>{error}</ErrorBox>{!data&&!error?<Loading text="Загружаем статусы уведомлений…"/>:data&&<><p>Email: {data.config.email?'включён':'не настроен'}. SMS: {data.config.sms?'включены':'не настроены'}.</p><p className="notification-note">Принято сервисом означает передачу письма или SMS провайдеру, без подтверждения прочтения или доставки на устройство.</p>{data.messages.length?<ul>{data.messages.map(item=><li key={item.id}><div><strong>{item.channel==='email'?'Email':'SMS'}: {kinds[item.kind]}</strong><span>{item.recipient}</span></div><div><strong>{item.status==='queued'&&!data.config[item.channel]?'Ожидает подключения сервиса':statuses[item.status]}</strong><time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString('ru-RU',{timeZone:'Asia/Almaty'})}</time>{!token&&<small>Попыток: {item.attempts}{item.error_code?', код: '+item.error_code:''}</small>}</div></li>)}</ul>:<p>Уведомлений пока нет. Письма о заявке появятся при указании email, SMS после согласия клиента и подтверждения площадкой владельца.</p>}</> }</section>;
+}

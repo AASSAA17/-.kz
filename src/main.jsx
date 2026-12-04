@@ -16,6 +16,7 @@ import RecentSpaces from "./RecentSpaces";
 import Assistant from './Assistant';
 import CatalogFilters from './CatalogFilters';
 import useCatalogState from './useCatalogState';
+import useSavedSpaces from './useSavedSpaces';
 import { catalogDefaults, catalogAmenities, filterCatalog } from './catalog-state.mjs';
 import { comparisonIds, COMPARE_LIMIT } from "./comparison.mjs";
 import "./styles.css";
@@ -33,8 +34,9 @@ const LocationDetail = React.lazy(() => import("./LocationDetail.jsx"));
 const Director = React.lazy(() => import("./Director.jsx"));
 const Owner = React.lazy(() => import('./Owner.jsx'));
 const BriefSearch = React.lazy(() => import('./BriefSearch.jsx'));
+const SavedSpaces = React.lazy(() => import('./SavedSpaces.jsx'));
 
-function Header({ path, compareCount }) {
+function Header({ path, compareCount, savedCount }) {
   const [menu, setMenu] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
   useEffect(() => {
@@ -81,10 +83,10 @@ function Header({ path, compareCount }) {
           <Link to="/compare" className={path === "/compare" ? "active" : ""} aria-current={path === "/compare" ? "page" : undefined} onClick={(event) => {
             if (path === "/compare" && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) event.preventDefault();
           }}>Сравнение{compareCount > 0 && <span className="nav-count">{compareCount}</span>}</Link>
-          <Link to={signedIn ? "/profile" : "/login"} className="mobile-registration">{signedIn ? "Мои заявки" : "Войти"}</Link>
+          <Link to="/saved" className="mobile-registration">Моя подборка{savedCount > 0 ? ` (${savedCount})` : ""}</Link><Link to={signedIn ? "/profile" : "/login"} className="mobile-registration">{signedIn ? "Мои заявки" : "Войти"}</Link>
         </nav>
         <div className="header-right">
-          <span className="city">
+          <Link to="/saved" className="saved-header-link" aria-label={`Моя подборка, площадок: ${savedCount}`} aria-current={path === "/saved" ? "page" : undefined}><Icon name="heart" size={20}/>{savedCount > 0 && <span>{savedCount}</span>}</Link><span className="city">
             <Icon name="pin" size={15} />
             Астана
           </span>
@@ -129,7 +131,7 @@ const shootFormats = [
   { id: "video", title: "Клип и большая команда", detail: "Простор и фактуры", image: "hangar", matches: (loc) => loc.type === "Ангар" },
 ];
 
-function Home({ locations, error, retry, selected, toggleCompare }) {
+function Home({ locations, error, retry, selected, toggleCompare, saved, toggleSaved }) {
   const [criteria, setCriteria, catalogSearch] = useCatalogState();
   const { type: filter, scene: format, q: search, sort, crew, budget, saved: savedOnly, amenities, owners: ownersOnly, date: appliedDate, duration: totalDuration } = criteria;
   const field = key => value => setCriteria(old => ({ ...old, [key]: typeof value === 'function' ? value(old[key]) : value }));
@@ -154,19 +156,7 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
       .catch(error => { if (!controller.signal.aborted) setResponse({ key: availabilityKey, refresh, error: error.message }); });
     return () => controller.abort();
   }, [availabilityKey, appliedDate, totalDuration, refresh]);
-  const [saved, setSaved] = useState(() => {
-    try {
-      const stored = JSON.parse(localStorage.getItem("semka-saved-locations"));
-      return Array.isArray(stored) ? stored.filter((id) => typeof id === "string") : [];
-    } catch { return []; }
-  });
   const resultsHeading = useRef(null);
-  function toggleSaved(id) {
-    const next = saved.includes(id) ? saved.filter((item) => item !== id) : [...saved, id];
-    setSaved(next);
-    try { localStorage.setItem("semka-saved-locations", JSON.stringify(next)); }
-    catch { /* Favorites remain available for this visit. */ }
-  }
   function resetFilters() {
     setCriteria({ ...catalogDefaults, amenities: [] });
     setResponse(null);
@@ -268,7 +258,7 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
             Подберите площадку по времени, бюджету и размеру команды.
           </p>
         </div>
-        <div className="catalog-tool-row"><CatalogFilters criteria={criteria} onApply={setCriteria} locations={locations} saved={saved} availability={availability} count={chips.length} /><button className="catalog-share-button" onClick={shareCatalog}><Icon name="share" size={17} />{shared?.path === catalogPath && shared.copied ? "Ссылка скопирована" : "Поделиться подборкой"}</button></div>
+        <div className="catalog-tool-row"><Link className="catalog-share-button" to="/saved"><Icon name="heart" size={17}/>Моя подборка{saved.length > 0 ? ` (${saved.length})` : ""}</Link><CatalogFilters criteria={criteria} onApply={setCriteria} locations={locations} saved={saved} availability={availability} count={chips.length} /><button className="catalog-share-button" onClick={shareCatalog}><Icon name="share" size={17} />{shared?.path === catalogPath && shared.copied ? "Ссылка скопирована" : "Поделиться подборкой"}</button></div>
         <div className="catalog-tools">
           <div className="filters" aria-label="Тип локации">
             {categories.map((cat) => (
@@ -506,6 +496,7 @@ function decodePathSegment(value) {
   }
 }
 function App() {
+  const favorites = useSavedSpaces();
   const [path, setPath] = useState(window.location.pathname);
   const [selected, setSelected] = useState(() => {
     const params = new URLSearchParams(window.location.search);
@@ -562,7 +553,7 @@ function App() {
     locations.find((l) => String(l.id) === decodePathSegment(detail[1]));
   useEffect(() => {
     const titles = { "/": "Пространство для вашей истории", "/discover": "Подбор под вашу идею", "/director": "Режиссёрская и план съёмки", "/compare": "Сравнение площадок", "/planner": "Расписание площадок", "/login": "Войти", "/profile": "Мои заявки", "/admin": "Кабинет студии" };
-    titles['/complete-account'] = 'Завершение регистрации'; titles['/owner'] = 'Кабинет владельца'; titles['/brief'] = 'Подбор по брифу';
+    titles['/saved'] = 'Моя подборка'; titles['/complete-account'] = 'Завершение регистрации'; titles['/owner'] = 'Кабинет владельца'; titles['/brief'] = 'Подбор по брифу';
     document.title = `${loc ? loc.name : status ? "Статус заявки" : titles[path] || "Съёмочные пространства"}, Съёмка.kz`;
   }, [path, loc, Boolean(status)]);
   return (
@@ -571,9 +562,10 @@ function App() {
         <span className="site-intro-mark"><Icon name="camera" size={28} /></span>
         <span>съёмка<span className="brand-dot">.kz</span></span>
       </div>
-      <Header path={path} compareCount={selected.filter((id) => locations.some((loc) => loc.id === id)).length} />
+      <Header path={path} savedCount={favorites.saved.length} compareCount={selected.filter((id) => locations.some((loc) => loc.id === id)).length} />
       <main id="main">
-        {path === '/owner' ? <React.Suspense fallback={<Loading />}><Owner /></React.Suspense> : path === '/brief' ? <React.Suspense fallback={<Loading />}><BriefSearch selected={selected} toggleCompare={toggleCompare} /></React.Suspense> : ["/login", "/register", "/verify-phone", "/profile", "/complete-account"].includes(path) ? (<Auth path={path} />) : path === "/admin" ? (
+        {(favorites.error || favorites.temporary && path !== "/saved") && <div className="section saved-storage-message"><ErrorBox>{favorites.error || "Браузер не разрешил сохранение. Избранное и заметки доступны только до закрытия страницы."}</ErrorBox></div>}
+        {path === '/saved' ? <React.Suspense fallback={<Loading text="Открываем подборку…"/>}><SavedSpaces locations={locations} loading={catalogLoading} error={error} retry={load} {...favorites} selected={selected} toggleCompare={toggleCompare}/></React.Suspense> : path === '/owner' ? <React.Suspense fallback={<Loading />}><Owner /></React.Suspense> : path === '/brief' ? <React.Suspense fallback={<Loading />}><BriefSearch selected={selected} toggleCompare={toggleCompare} /></React.Suspense> : ["/login", "/register", "/verify-phone", "/profile", "/complete-account"].includes(path) ? (<Auth path={path} />) : path === "/admin" ? (
           <React.Suspense fallback={<Loading text="Открываем кабинет студии…" />}><Admin locations={locations} /></React.Suspense>
         ) : status ? (
           <React.Suspense fallback={<Loading text="Открываем вашу съёмку…" />}><BookingRoom key={status[1]} token={status[1]} locations={locations} /></React.Suspense>
@@ -582,6 +574,8 @@ function App() {
             <React.Suspense fallback={<Loading text="Открываем площадку…" />}><LocationDetail
               key={loc.id}
               location={loc}
+              saved={favorites.saved.includes(loc.id)}
+              toggleSaved={() => favorites.toggleSaved(loc.id)}
               selected={selected}
               toggleCompare={toggleCompare}
             /></React.Suspense>
@@ -601,7 +595,7 @@ function App() {
             <Loading />
           )
         ) : path === "/" ? (
-          <Home locations={locations} error={error} retry={load} selected={selected} toggleCompare={toggleCompare} />
+          <Home locations={locations} error={error} retry={load} selected={selected} toggleCompare={toggleCompare} saved={favorites.saved} toggleSaved={favorites.toggleSaved} />
         ) : path === "/compare" ? (
           <Compare locations={locations} error={error} retry={load} selected={selected} toggle={toggleCompare} />
         ) : path === "/discover" ? (
@@ -620,7 +614,7 @@ function App() {
           </div>
         )}
       </main>
-      {(path === "/" || path === "/discover" || detail) && <CompareTray locations={locations} selected={selected} toggle={toggleCompare} />}
+      {(path === "/" || path === "/saved" || path === "/discover" || detail) && <CompareTray locations={locations} selected={selected} toggle={toggleCompare} />}
       <Footer />
       <Assistant path={path} />
     </>

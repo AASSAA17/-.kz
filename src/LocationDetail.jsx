@@ -10,7 +10,7 @@ import "./booking-flow.css";
 import { briefSettings, briefQuery } from './brief-links.mjs';
 import { catalogReturnPath } from './catalog-state.mjs';
 
-export default function LocationDetail({ location, selected, toggleCompare }) {
+export default function LocationDetail({ location, selected, toggleCompare, saved, toggleSaved }) {
   const params = new URLSearchParams(window.location.search);
   const linkedConditions = comparisonSettings(params, astanaDate(), astanaDate(90));
   const fromBrief = params.get('from') === 'brief';
@@ -39,6 +39,8 @@ export default function LocationDetail({ location, selected, toggleCompare }) {
   const [step, setStep] = useState(1);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState(''), [smsNotify, setSmsNotify] = useState(false), [notifyConfig, setNotifyConfig] = useState(null);
+  useEffect(() => { let live=true; api('/notifications/config').then(value => { if(live)setNotifyConfig(value); }).catch(() => {}); return()=>{live=false;}; }, []);
   const [comment, setComment] = useState("");
   const [consent, setConsent] = useState(false);
   const [contactErrors, setContactErrors] = useState({});
@@ -67,7 +69,7 @@ export default function LocationDetail({ location, selected, toggleCompare }) {
     });
   }
   function editContact(field, value) {
-    ({ name: setName, phone: setPhone, comment: setComment })[field](value);
+    ({ name: setName, phone: setPhone, email: setEmail, comment: setComment })[field](value);
     setContactErrors((previous) => ({ ...previous, [field]: undefined }));
     setConsent(false);
   }
@@ -132,7 +134,7 @@ export default function LocationDetail({ location, selected, toggleCompare }) {
   async function review(e) {
     e.preventDefault();
     if (busy || mutationLock.current || !time) return;
-    const contact = validateContact({ name, phone, comment });
+    const contact = validateContact({ name, phone, comment, email });
     setContactErrors(contact.errors);
     if (!contact.valid) {
       const field = Object.keys(contact.errors)[0];
@@ -166,7 +168,7 @@ export default function LocationDetail({ location, selected, toggleCompare }) {
   async function submit(e) {
     e.preventDefault();
     if (step !== 3 || busy || mutationLock.current || !time || !consent) return;
-    const contact = validateContact({ name, phone, comment });
+    const contact = validateContact({ name, phone, comment, email });
     if (!contact.valid) { setContactErrors(contact.errors); goStep(2); return; }
     mutationLock.current = true;
     setSubmitting(true);
@@ -179,6 +181,7 @@ export default function LocationDetail({ location, selected, toggleCompare }) {
       expectedTotal: location.price * duration,
       ...contact.values,
       consent,
+      smsNotify,
     };
     const signature = JSON.stringify(body);
     if (request.current.signature !== signature)
@@ -226,6 +229,7 @@ export default function LocationDetail({ location, selected, toggleCompare }) {
           </button>
         </div>
       </div>
+      <button type="button" className="button detail-save-action" aria-pressed={saved} onClick={toggleSaved}><Icon name="heart" size={20}/>{saved ? "В моей подборке" : "Сохранить площадку"}</button>
       <nav className="detail-section-nav" aria-label="О площадке"><a href="#space">Пространство</a><a href="#amenities">Удобства</a><a href="#booking">Дата и время <Icon name="arrow" size={14} /></a>{selected.includes(location.id) && <Link to="/compare"><Icon name="compare" size={14} /> Открыть сравнение</Link>}</nav>
       <div className="detail-grid">
         <div id="space">
@@ -459,8 +463,10 @@ export default function LocationDetail({ location, selected, toggleCompare }) {
                     placeholder="+7 700 123 45 67"
                     maxLength={25}
                   />
-                  {contactErrors.phone ? <small className="booking-field-error" id="booking-phone-error">{contactErrors.phone}</small> : <small className="booking-field-hint" id="booking-phone-hint">Для связи со студией. SMS в этой версии не отправляются.</small>}
+                  {contactErrors.phone ? <small className="booking-field-error" id="booking-phone-error">{contactErrors.phone}</small> : <small className="booking-field-hint" id="booking-phone-hint">Для связи с владельцем площадки.</small>}
                 </label>
+                <label>Email для уведомлений (необязательно)<input name="email" type="email" autoComplete="email" maxLength={254} value={email} disabled={busy || !notifyConfig?.email || location.demo !== false} onChange={e=>editContact('email',e.target.value)} aria-invalid={!!contactErrors.email} />{contactErrors.email && <small className="booking-field-error">{contactErrors.email}</small>}<small className="booking-field-hint">{location.demo !== false ? 'У образца карточки нет владельца: уведомления не отправляются.' : notifyConfig?.email ? 'Получите письмо о получении заявки и её статусе.' : 'Письма пока недоступны. Статус останется в личной комнате заявки.'}</small></label>
+                <label className="check"><input type="checkbox" checked={smsNotify} disabled={busy || !notifyConfig?.sms || location.demo !== false} onChange={e=>{setSmsNotify(e.target.checked);setConsent(false);}} />Получить SMS после подтверждения брони владельцем</label>{!notifyConfig?.sms && <p className="booking-field-hint">SMS пока не подключены. Отправка заявки работает без них.</p>}
                 <label>
                   Комментарий <span className="muted">необязательно</span>
                   <textarea
@@ -484,7 +490,7 @@ export default function LocationDetail({ location, selected, toggleCompare }) {
               <>
                 <h3 ref={stageTitle} tabIndex={-1}>Всё верно? Отправим.</h3>
                 <p className="booking-step-intro">Проверьте площадку, время и контакты. Оплата на сайте не требуется.</p>
-                <div className="booking-final-card"><div><Icon name="camera" size={18} /><strong>{location.name}</strong></div><dl><div><dt>Дата</dt><dd>{dateLabel(date)}</dd></div><div><dt>Время Астаны</dt><dd>{time} - {end} · {duration} ч</dd></div><div><dt>Имя</dt><dd>{name}</dd></div><div><dt>Телефон</dt><dd>{displayPhone(phone)}</dd></div></dl>{comment && <p className="booking-review-comment"><span>Комментарий</span>{comment}</p>}<div className="booking-review-edit"><button className="text-link" type="button" disabled={busy} onClick={() => goStep(1)}>Изменить время</button><button className="text-link" type="button" disabled={busy} onClick={() => goStep(2)}>Изменить контакты</button></div></div>
+                <div className="booking-final-card"><div><Icon name="camera" size={18} /><strong>{location.name}</strong></div><dl><div><dt>Дата</dt><dd>{dateLabel(date)}</dd></div><div><dt>Время Астаны</dt><dd>{time} - {end} · {duration} ч</dd></div><div><dt>Имя</dt><dd>{name}</dd></div><div><dt>Телефон</dt><dd>{displayPhone(phone)}</dd></div>{email && <div><dt>Email</dt><dd>{email}</dd></div>}{smsNotify && <div><dt>Уведомление</dt><dd>SMS после подтверждения владельцем</dd></div>}</dl>{comment && <p className="booking-review-comment"><span>Комментарий</span>{comment}</p>}<div className="booking-review-edit"><button className="text-link" type="button" disabled={busy} onClick={() => goStep(1)}>Изменить время</button><button className="text-link" type="button" disabled={busy} onClick={() => goStep(2)}>Изменить контакты</button></div></div>
                 {checkedAt && <p className="booking-preflight-note"><Icon name="check" size={14} />Время проверено в {new Date(checkedAt).toLocaleTimeString("ru-RU", { timeZone: "Asia/Almaty", hour: "2-digit", minute: "2-digit" })} по Астане. До отправки интервал не удерживается.</p>}
                 <label className="checkbox-label">
                   <input

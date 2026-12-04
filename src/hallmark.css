@@ -364,3 +364,13 @@ body:has(.compare-tray) .hero-picture { height: clamp(280px, 24vw, 360px); }
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   .site-intro { display: none; }
 }
+
+/* Client saved-space entry points share the existing header and button system. */
+.site-header .saved-header-link{display:inline-flex;align-items:center;gap:var(--space-2xs);min-height:44px;min-width:44px;justify-content:center;color:var(--color-ink-2);border-radius:var(--radius-input);text-decoration:none}
+.saved-header-link>span{font-size:var(--text-xs);font-variant-numeric:tabular-nums}.saved-header-link[aria-current=page]{color:var(--color-accent)}
+.saved-header-link:hover{background:var(--color-paper-2)}.saved-header-link:focus-visible{outline:3px solid var(--color-focus);outline-offset:3px}
+.detail-save-action{margin-bottom:var(--space-md)}.detail-save-action[aria-pressed=true]{color:var(--color-accent);background:var(--color-accent-soft)}
+.catalog-tool-row>a.catalog-share-button{display:inline-flex;align-items:center;text-decoration:none}.catalog-tool-row{flex-wrap:wrap}
+@media(min-width:961px) and (max-width:1350px){.site-header .city{display:none}.site-header .header-right{gap:var(--space-xs)}}
+
+.saved-storage-message.section{padding-block:var(--space-md)}

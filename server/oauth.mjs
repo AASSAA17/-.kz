@@ -41,7 +41,7 @@ export async function exchangeOAuth({provider,config,code,verifier,nonce,redirec
   const user=await jsonFetch('https://login.yandex.ru/info?format=json',{headers:{Authorization:'OAuth '+tokens.access_token}});
   return {subject:user.id,email:user.default_email,firstName:user.first_name||user.display_name||'Пользователь',lastName:user.last_name||''};
 }
-export function createOAuth({db,now,production,allowedOrigin,fail,send,jsonBody,textField,normalizePhone,userSession,setUserCookie,configs=oauthConfiguration(),exchange=exchangeOAuth}) {
+export function createOAuth({db,now,production,allowedOrigin,fail,send,jsonBody,textField,normalizePhone,userSession,setUserCookie,configs=oauthConfiguration(),exchange=exchangeOAuth,registered}) {
   const enabled=id=>Boolean(configs[id]?.clientId&&configs[id]?.clientSecret);
   const providers=()=>Object.entries(definitions).map(([id,p])=>({id,name:p.name,enabled:enabled(id)}));
   const appendCookie=(res,value)=>res.setHeader('Set-Cookie',[].concat(res.getHeader('Set-Cookie')||[],value));
@@ -137,6 +137,7 @@ export function createOAuth({db,now,production,allowedOrigin,fail,send,jsonBody,
         await tx.prepare('INSERT INTO users(id,first_name,last_name,email,phone,password_hash,password_salt,role,created_at,updated_at) VALUES(?,?,?,?,?,?,?,\'client\',?,?)').run(id,first,last,row.email,phone,randomBytes(64).toString('hex'),randomBytes(16).toString('hex'),stamp,stamp);
         await tx.prepare('INSERT INTO oauth_identities(provider,subject,user_id,email_at_link,created_at) VALUES(?,?,?,?,?)').run(row.provider,row.subject,id,row.email,stamp);
         await tx.prepare('DELETE FROM oauth_enrollments WHERE token_hash=?').run(hash(value));await audit(tx,id,'oauth_registered:'+row.provider);
+        await registered?.(tx,id,row.email);
         return issueSession(tx,id);
       },['oauth:signup:'+hash(value),'oauth:identity:'+enrollment.provider+':'+hash(enrollment.subject),'oauth:email:'+hash(enrollment.email),'auth:register:'+hash(phone)]);
       setUserCookie(res,session,req);cookie(res,'semka_oauth_signup','',0);send(res,201,{ok:true,returnTo:safeReturn(enrollment.return_path)});return true;

@@ -31,6 +31,20 @@ function schemaSql(kind) {
     CREATE INDEX IF NOT EXISTS block_slots ON blocks(location_id,date);
     CREATE INDEX IF NOT EXISTS block_availability_date ON blocks(date);
     CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, expires_at BIGINT NOT NULL);
+    CREATE TABLE IF NOT EXISTS booking_contacts (
+      booking_id TEXT PRIMARY KEY REFERENCES bookings(id), email TEXT NOT NULL DEFAULT '',
+      sms_opt_in INTEGER NOT NULL DEFAULT 0 CHECK(sms_opt_in IN (0,1))
+    );
+    CREATE TABLE IF NOT EXISTS notification_outbox (
+      id TEXT PRIMARY KEY, event_key TEXT UNIQUE NOT NULL, entity_id TEXT NOT NULL,
+      kind TEXT NOT NULL, channel TEXT NOT NULL CHECK(channel IN ('email','sms')),
+      recipient TEXT NOT NULL, payload_json TEXT NOT NULL,
+      status TEXT NOT NULL CHECK(status IN ('queued','processing','accepted','failed','uncertain','superseded')),
+      attempts INTEGER NOT NULL DEFAULT 0, available_at BIGINT NOT NULL,
+      locked_until BIGINT, locked_by TEXT, provider_id TEXT NOT NULL DEFAULT '', error_code TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS notification_due ON notification_outbox(status,available_at);
     CREATE TABLE IF NOT EXISTS login_attempts (
       throttle_key TEXT PRIMARY KEY, failures INTEGER NOT NULL, reset_at BIGINT NOT NULL
     );

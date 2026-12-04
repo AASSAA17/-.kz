@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 import { createApp } from "./app.mjs";
+import { notificationConfig, createNotificationTransports } from './notification-transports.mjs';
 
 const production = process.env.NODE_ENV === "production";
 const port = Number(process.env.PORT || 3001);
@@ -17,6 +18,7 @@ function errorMessage(error) {
 let app;
 try {
   app = await createApp({
+    notificationTransports: createNotificationTransports(notificationConfig(process.env,{production})),
     adminPassword: process.env.ADMIN_PASSWORD,
     dbPath: process.env.DB_PATH,
     databaseUrl: process.env.DATABASE_URL,
@@ -36,9 +38,17 @@ server.listen(port, host, () =>
   ),
 );
 let stopping = false;
+let notificationWork = null;
+function dispatchNotifications() {
+  if (notificationWork || stopping) return;
+  notificationWork = app.notifications.process().catch(() => console.error('Не удалось обработать очередь уведомлений. Подробности доступны администратору.')).finally(() => { notificationWork = null; });
+}
+const notificationTimer = setInterval(dispatchNotifications,10000);
+notificationTimer.unref();dispatchNotifications();
 function stop(code = 0) {
   if (stopping) return;
   stopping = true;
+  clearInterval(notificationTimer);
   // Drain HTTP requests before closing the database pool; bound shutdown time.
   const deadline = setTimeout(() => {
     server.closeAllConnections();
@@ -47,6 +57,7 @@ function stop(code = 0) {
   deadline.unref();
   server.close(async () => {
     try {
+      await notificationWork;
       await app.close();
       clearTimeout(deadline);
       process.exitCode = code;
