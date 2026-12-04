@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { AT, fixture, input } from "./helpers.mjs";
 import { postgresConfig } from "../server/storage.mjs";
+import { exerciseMarketplace } from './marketplace-checks.mjs';
+import { locations } from '../server/locations.mjs';
 
 // Opt-in only: use a disposable PostgreSQL database/Neon branch, never production.
 // No DATABASE_URL fallback. Every write and cleanup is confined to a new schema.
@@ -55,6 +57,7 @@ test("PostgreSQL: independent instances share durable, race-safe inventory", {
   const b = await fixture(t, options);
   apps.push(b);
   assert.notEqual(a.app.db, b.app.db, "The race must use separate database adapters/pools");
+  await t.test('marketplace across independent PostgreSQL instances', async st => exerciseMarketplace(st,a,b));
   for (const app of [a, b]) {
     const result = await app.app.db.prepare("SELECT current_schema() AS schema").get();
     assert.equal(result.schema, schema, "Application queries must use only the isolated test schema");
@@ -97,6 +100,76 @@ test("PostgreSQL: independent instances share durable, race-safe inventory", {
       assert.equal(result.headers.get("idempotency-replayed"), "true");
     const row = await a.app.db.prepare("SELECT COUNT(*) AS count FROM bookings WHERE comment=?").get(body.comment);
     assert.equal(Number(row.count), 1);
+  });
+
+  await t.test("guided matching reads reservations written by another application instance", async () => {
+    const date = "2026-10-20";
+    assert.equal((await a.book(input({ date }))).status, 201);
+    const result = await b.api(`/api/locations/match?date=${date}&duration=2&scene=portrait&crew=10&budget=35000`);
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.data.locations.map((loc) => loc.id), ["loft"]);
+    assert.equal(result.data.locations[0].total, 30000);
+    assert.ok(!result.data.locations[0].times.includes("10:00"));
+    assert.ok(result.data.locations[0].times.includes("12:00"));
+  });
+
+  await t.test("flexible date matching sees blocks from another instance and respects evening starts", async () => {
+    const cookie = await a.login();
+    const date = "2026-10-21";
+    for (const [startTime, duration] of [["09:00", 8], ["17:00", 4]]) {
+      assert.equal((await a.api("/api/admin/blocks", { method: "POST", cookie, body: { locationId: "loft", date, startTime, duration, reason: "PG flexible dates" } })).status, 201);
+    }
+    const result = await b.api(`/api/locations/match?date=${date}&duration=2&scene=portrait&crew=10&budget=35000&days=3&period=evening`);
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.data.locations.map((loc) => loc.id), ["loft"]);
+    assert.equal(result.data.locations[0].date, "2026-10-22");
+    assert.deepEqual(result.data.locations[0].times, ["17:00", "18:00", "19:00"]);
+  });
+
+  await t.test("studio overview reads confirmed bookings, holds and blocks across application instances", async () => {
+    const date = "2026-10-25";
+    const cookie = await a.login();
+    const booking = await a.book(input({ date }));
+    assert.equal(booking.status, 201);
+    assert.equal((await a.api(`/api/admin/bookings/${booking.data.booking.id}`, {
+      method: "PATCH", cookie, body: { status: "confirmed" },
+    })).status, 200);
+    assert.equal((await a.book(input({ date, locationId: "garden", duration: 1 }))).status, 201);
+    assert.equal((await a.api("/api/admin/blocks", {
+      method: "POST", cookie, body: { locationId: "loft", date, startTime: "15:00", duration: 2, reason: "PG studio maintenance" },
+    })).status, 201);
+    const overview = await b.api(`/api/admin/overview?date=${date}`, { cookie });
+    assert.equal(overview.status, 200);
+    assert.deepEqual(overview.data.metrics, {
+      capacityHours: locations.length * 84, confirmedHours: 2, pendingHours: 1, blockedHours: 2,
+      freeHours: locations.length * 84 - 5, elapsedFreeHours: 0, confirmedValue: 30000,
+      occupancy: Math.round(3 / (locations.length * 84 - 2) * 1000) / 10,
+    });
+    const slots = overview.data.locations.find((loc) => loc.id === "loft").schedule[0].slots;
+    assert.equal(slots.find((slot) => slot.time === "10:00").entityId, booking.data.booking.id);
+    assert.equal(slots.find((slot) => slot.time === "15:00").state, "blocked");
+  });
+
+  await t.test("client withdrawal races safely with admin confirmation and repeated retries across instances", async () => {
+    const cookie = await a.login();
+    for (const date of ["2026-10-27", "2026-10-28", "2026-10-29"]) {
+      const held = (await a.book(input({ date }))).data.booking;
+      const results = await Promise.all([
+        a.api(`/api/admin/bookings/${held.id}`, { method: "PATCH", cookie, body: { status: "confirmed" } }),
+        b.api(`/api/bookings/${held.publicToken}/cancel`, { method: "POST", body: { confirm: true } }),
+      ]);
+      assert.deepEqual(results.map((result) => result.status).sort(), [200, 409]);
+      const actual = (await b.api(`/api/bookings/${held.publicToken}`)).data.booking;
+      assert.ok(["confirmed", "cancelled"].includes(actual.status));
+      const events = await a.app.db.prepare("SELECT COUNT(*) AS count FROM audit WHERE entity_id=? AND action IN ('pending→confirmed','pending→cancelled')").get(held.id);
+      assert.equal(Number(events.count), 1);
+    }
+    const held = (await a.book(input({ date: "2026-10-30" }))).data.booking;
+    const results = await Promise.all(Array.from({ length: 6 }, (_, index) => [a, b][index % 2].api(`/api/bookings/${held.publicToken}/cancel`, { method: "POST", body: { confirm: true } })));
+    for (const result of results) assert.equal(result.status, 200);
+    const events = await b.app.db.prepare("SELECT COUNT(*) AS count FROM audit WHERE entity_id=? AND action='pending→cancelled'").get(held.id);
+    assert.equal(Number(events.count), 1);
+    assert.equal((await b.book(input({ date: "2026-10-30" }))).status, 201);
   });
 
   await t.test("one idempotency key cannot concurrently create different non-overlapping bookings", async () => {

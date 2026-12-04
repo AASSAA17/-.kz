@@ -1,0 +1,20 @@
+name: PM assistant draft
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 4 * * 1'
+permissions:
+  contents: read
+jobs:
+  draft:
+    # Opt-in runner with local Ollama. No public customer data or external AI API.
+    if: vars.PM_RUNNER_ENABLED == 'true'
+    runs-on: [self-hosted, semka-pm]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Draft from GitHub metadata and local model
+        run: python scripts/lab13_pm.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pm-draft-review-required
+          path: docs/labs/lz13/

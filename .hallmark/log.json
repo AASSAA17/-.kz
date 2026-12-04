@@ -1,0 +1,62 @@
+[
+ {
+  "mode": "redesign",
+  "depth": "full",
+  "scope": "site",
+  "shape": "Photographic index",
+  "theme": "brand",
+  "axes": [
+   "cool white paper",
+   "italic Cormorant Garamond",
+   "terracotta signal"
+  ],
+  "hero": "Banner",
+  "nav": "three-part destinations",
+  "footer": "mast",
+  "imagery": "existing illustrative catalogue photos and studio illustration",
+  "photos": [
+   "studio-daylight.webp",
+   "loft.jpg",
+   "cyclorama.jpg",
+   "rooftop.jpg",
+   "garden.jpg",
+   "hangar.jpg"
+  ],
+  "entry": "src/main.jsx",
+  "fingerprint": {
+   "shape": "Photographic index",
+   "hero": "Banner",
+   "nav": "three-part",
+   "footer": "mast",
+   "lead": "existing studio photograph",
+   "action": "working date picker"
+  },
+  "sections": [
+   "studio search",
+   "recent spaces",
+   "shoot formats",
+   "catalogue",
+   "booking questions",
+   "shoot plan",
+   "how to book",
+   "about"
+  ],
+  "signature": "existing studio photograph above the working date picker",
+  "waived": [
+   "1",
+   "38ii"
+  ],
+  "prompt": "Review and improve the Semka.kz location marketplace design with Hallmark and Ponytail full",
+  "reviews": {
+   "hero": {
+    "verdict": "fix",
+    "resolved": 2
+   },
+   "finish": {
+    "verdict": "ship",
+    "resolved": 2
+   }
+  },
+  "date": "2026-12-04"
+ }
+]

@@ -1,0 +1,42 @@
+{
+  "scanned": "2026-12-04",
+  "findings": {
+    "fonts": "src/design.css:2–13: local Inter and true italic Cormorant Garamond",
+    "palette": "src/cinema.css:1–14: light paper and #9d432d brand accent",
+    "motion": "src/cinema.css:32: entry animation; no motion dependency",
+    "framework": "package.json: React 19 / Vite 8",
+    "material": "public/images + docs/image-credits.md; illustrative seed catalogue, no partner claims",
+    "routes": [
+      {
+        "route": "/",
+        "file": "src/main.jsx",
+        "scope": "page"
+      },
+      {
+        "route": "/locations/loft",
+        "file": "src/LocationDetail.jsx",
+        "scope": "app"
+      },
+      {
+        "route": "/brief",
+        "file": "src/BriefSearch.jsx",
+        "scope": "app"
+      }
+    ]
+  },
+  "preserve": [
+    "brand",
+    "existing images",
+    "links and handlers",
+    "booking validation",
+    "sample disclosures",
+    "stored data"
+  ],
+  "introduce": [
+    "unified colour/spacing tokens",
+    "photo-led banner",
+    "compact detail header",
+    "brief form alongside introduction",
+    "global focus and reduced motion"
+  ]
+}

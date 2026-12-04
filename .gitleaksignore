@@ -1,2 +1,4 @@
 # Public localStorage entry name used for a browser-only shoot brief.
 b062fe3273a1b2287c20245a2a16d413efe0d33b:src/Director.jsx:generic-api-key:5
+# The same public browser storage key moved to the project-library module.
+5b86280e0590fc6c1bd19f7abf9a06f5cd84802e:src/director-projects.mjs:generic-api-key:5

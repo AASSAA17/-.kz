@@ -4,6 +4,7 @@ import { writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { addBusinessHours } from "../server/app.mjs";
+import { locations } from "../server/locations.mjs";
 import { AT, PASSWORD, input, fixture } from "./helpers.mjs";
 
 test("catalog search matches per-location availability and excludes expired holds", async (t) => {
@@ -20,7 +21,7 @@ test("catalog search matches per-location availability and excludes expired hold
   const catalog = () => f.api("/api/locations/availability" + query);
   const first = await catalog();
   assert.equal(first.status, 200);
-  assert.equal(first.data.locations.length, 5);
+  assert.equal(first.data.locations.length, locations.length);
   for (const { id, times } of first.data.locations) {
     const detail = await f.api("/api/locations/" + id + "/availability" + query);
     assert.deepEqual(times, detail.data.slots.filter((slot) => slot.available).map((slot) => slot.time));
@@ -101,7 +102,7 @@ test("only confirmed public bookings export a private-data-free calendar with UT
 test("catalogue and booking survive a database reopen; public receipt hides customer details", async (t) => {
   const f = await fixture(t);
   const catalog = await f.api("/api/locations");
-  assert.equal(catalog.data.locations.length, 5);
+  assert.equal(catalog.data.locations.length, locations.length);
   assert.equal(catalog.data.locations[0].id, "loft");
   const result = await f.book();
   assert.equal(result.status, 201);
@@ -481,6 +482,14 @@ test("cross origin mutations are denied even with a valid admin session; respons
   assert.equal(health.headers.get("x-content-type-options"), "nosniff");
   assert.equal(health.headers.get("referrer-policy"), "no-referrer");
   assert.equal(health.headers.get("cache-control"), "no-store");
+  const originalPing = f.app.db.ping, originalPrepare = f.app.db.prepare;
+  try {
+    f.app.db.ping = async () => { throw new Error('isolated readiness failure'); };
+    f.app.db.prepare = () => { throw new Error('catalog must not run before health'); };
+    const unavailable = await f.api('/api/health');
+    assert.equal(unavailable.status,503);
+    assert.equal(unavailable.data.code,'DATABASE_UNAVAILABLE');
+  } finally { f.app.db.ping = originalPing; f.app.db.prepare = originalPrepare; }
 });
 
 test("static frontend routes work without exposing source files or dotfiles", async (t) => {

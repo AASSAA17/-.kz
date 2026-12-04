@@ -1,0 +1,38 @@
+{
+  "asOf": "2026-12-03",
+  "currency": "USD",
+  "commercialReference": "gpt-4.1-mini (official page marks deprecated; cost reference only, no production recommendation)",
+  "inputPerMillion": 0.4,
+  "outputPerMillion": 1.6,
+  "tokenizer": "o200k_base",
+  "tokenizerVersion": "0.14.0",
+  "meanInputTokens": 188.83333333333334,
+  "meanOutputTokens": 48.03333333333333,
+  "perRequest": 0.00015238666666666668,
+  "scenarios": [
+    {
+      "requests": 1000,
+      "apiUSD": 0.1524
+    },
+    {
+      "requests": 10000,
+      "apiUSD": 1.5239
+    },
+    {
+      "requests": 100000,
+      "apiUSD": 15.2387
+    }
+  ],
+  "selfHosted": {
+    "gpu": "RTX 4090 Secure Cloud, Runpod",
+    "hourlyUSD": 0.89,
+    "hoursMonth": 730,
+    "computeUSD": 649.7,
+    "breakEvenRequests": 4263497
+  },
+  "sources": [
+    "https://developers.openai.com/api/docs/models/gpt-4.1-mini",
+    "https://www.runpod.io/pricing"
+  ],
+  "limitations": "Paper estimate. Token counts use real prompt+brief and real Qwen output retokenized for commercial reference; API framing, retries, taxes, exchange rate, operations, storage, uptime redundancy excluded. GPU throughput not benchmarked, so monetary crossing is not a capacity guarantee. Local Qwen execution used existing laptop; no API payment."
+}

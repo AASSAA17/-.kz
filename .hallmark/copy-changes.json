@@ -1,0 +1,194 @@
+[
+  {
+    "file": "src/Admin.jsx",
+    "before": "ЗА КАДРОМ / КАБИНЕТ СТУДИИ",
+    "after": "removed decorative section label",
+    "gate": 54
+  },
+  {
+    "file": "src/Admin.jsx",
+    "before": "ЗА КАДРОМ",
+    "after": "removed decorative section label",
+    "gate": 54
+  },
+  {
+    "file": "src/Assistant.jsx",
+    "before": "ОТ ВОПРОСА К ДЕЙСТВИЮ",
+    "after": "removed decorative section label",
+    "gate": 54
+  },
+  {
+    "file": "src/BookingRoom.jsx",
+    "before": "ДО ПЕРВОГО КАДРА",
+    "after": "removed decorative section label",
+    "gate": 54
+  },
+  {
+    "file": "src/BookingRoom.jsx",
+    "before": "ВАША СЪЁМКА",
+    "after": "removed decorative section label",
+    "gate": 54
+  },
+  {
+    "file": "src/BookingRoom.jsx",
+    "before": "ВАША ИСТОРИЯ / СЪЁМКА.KZ",
+    "after": "removed decorative section label",
+    "gate": 54
+  },
+  {
+    "file": "src/BookingRoom.jsx",
+    "before": "ЧТО ДАЛЬШЕ",
+    "after": "removed decorative section label",
+    "gate": 54
+  },
+  {
+    "file": "src/BookingRoom.jsx",
+    "before": "КОМАНДА НА ОДНОЙ ВОЛНЕ",
+    "after": "removed decorative section label",
+    "gate": 54
+  },
+  {
+    "file": "src/BookingRoom.jsx",
+    "before": "ДЕТАЛИ ЗАЯВКИ",
+    "after": "removed decorative section label",
+    "gate": 54
+  },
+  {
+    "file": "src/BriefSearch.jsx",
+    "before": "{dateLabel(result.criteria.date).toUpperCase()}",
+    "after": "dynamic state or date caption",
+    "gate": 54
+  },
+  {
+    "file": "src/BriefSearch.jsx",
+    "before": "{explanation.exact ? 'СОВПАДЕНИЕ ПО УСЛОВИЯМ' : 'ЕСТЬ КОМПРОМИСС'}",
+    "after": "dynamic state or date caption",
+    "gate": 54
+  },
+  {
+    "file": "src/CatalogFilters.jsx",
+    "before": "ПОД ВАШУ СЪЁМКУ",
+    "after": "removed decorative section label",
+    "gate": 54
+  },
+  {
+    "file": "src/Compare.jsx",
+    "before": "Меньше вкладок. Больше ясности.",
+    "after": "removed decorative section label",
+    "gate": 54
+  },
+  {
+    "file": "src/DirectorLibrary.jsx",
+    "before": "ВАШЕ ТВОРЧЕСКОЕ ПРОСТРАНСТВО",
+    "after": "removed decorative section label",
+    "gate": 54
+  },
+  {
+    "file": "src/DirectorSpace.jsx",
+    "before": "ПЛОЩАДКА ЭТОГО ПЛАНА",
+    "after": "removed decorative section label",
+    "gate": 54
+  },
+  {
+    "file": "src/Discovery.jsx",
+    "before": "Ваша идея → подходящее место",
+    "after": "removed decorative section label",
+    "gate": 54
+  },
+  {
+    "file": "src/Discovery.jsx",
+    "before": "01 / Идея",
+    "after": "removed decorative section label",
+    "gate": 54
+  },
+  {
+    "file": "src/Discovery.jsx",
+    "before": "02 / Условия",
+    "after": "removed decorative section label",
+    "gate": 54
+  },
+  {
+    "file": "src/Discovery.jsx",
+    "before": "03 / Ваша подборка",
+    "after": "removed decorative section label",
+    "gate": 54
+  },
+  {
+    "file": "src/ListingModeration.jsx",
+    "before": "МАРКЕТПЛЕЙС",
+    "after": "removed decorative section label",
+    "gate": 54
+  },
+  {
+    "file": "src/OnSetMode.jsx",
+    "before": "РЕЖИМ СЪЁМКИ / СЪЁМКА.KZ",
+    "after": "removed decorative section label",
+    "gate": 54
+  },
+  {
+    "file": "src/OnSetMode.jsx",
+    "before": "{current ? \"СЕЙЧАС В РАБОТЕ\" : plan.tasks.length ? \"ЭТАПЫ ЗАВЕРШЕНЫ\" : \"СНАЧАЛА ДОБАВЬТЕ ЭТАПЫ В ПЛАН\"}",
+    "after": "dynamic state or date caption",
+    "gate": 54
+  },
+  {
+    "file": "src/OnSetMode.jsx",
+    "before": "НЕ УПУСТИТЬ ГЛАВНОЕ",
+    "after": "removed decorative section label",
+    "gate": 54
+  },
+  {
+    "file": "src/Owner.jsx",
+    "before": "ДЛЯ ВЛАДЕЛЬЦЕВ / АСТАНА",
+    "after": "removed decorative section label",
+    "gate": 54
+  },
+  {
+    "file": "src/Owner.jsx",
+    "before": "ВАШ КАТАЛОГ",
+    "after": "removed decorative section label",
+    "gate": 54
+  },
+  {
+    "file": "src/Owner.jsx",
+    "before": "ВРЕМЯ ПОД ВАШИМ КОНТРОЛЕМ",
+    "after": "removed decorative section label",
+    "gate": 54
+  },
+  {
+    "file": "src/Owner.jsx",
+    "before": "ОТ ЗАЯВКИ К СЪЁМКЕ",
+    "after": "removed decorative section label",
+    "gate": 54
+  },
+  {
+    "file": "src/PaymentTerms.jsx",
+    "before": "ПРОЗРАЧНЫЕ УСЛОВИЯ",
+    "after": "removed decorative section label",
+    "gate": 54
+  },
+  {
+    "file": "src/RecentSpaces.jsx",
+    "before": "Ваша следующая история",
+    "after": "removed decorative section label",
+    "gate": 54
+  },
+  {
+    "file": "src/ShootDay.jsx",
+    "before": "План, который можно взять на площадку",
+    "after": "removed decorative section label",
+    "gate": 54
+  },
+  {
+    "file": "src/SocialLogin.jsx",
+    "before": "ЕЩЁ ОДИН ШАГ",
+    "after": "removed decorative section label",
+    "gate": 54
+  },
+  {
+    "file": "src/StudioOverview.jsx",
+    "before": "Ритм вашей студии",
+    "after": "removed decorative section label",
+    "gate": 54
+  }
+]

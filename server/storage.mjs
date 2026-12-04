@@ -31,6 +31,20 @@ function schemaSql(kind) {
     CREATE INDEX IF NOT EXISTS block_slots ON blocks(location_id,date);
     CREATE INDEX IF NOT EXISTS block_availability_date ON blocks(date);
     CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, expires_at BIGINT NOT NULL);
+    CREATE TABLE IF NOT EXISTS booking_contacts (
+      booking_id TEXT PRIMARY KEY REFERENCES bookings(id), email TEXT NOT NULL DEFAULT '',
+      sms_opt_in INTEGER NOT NULL DEFAULT 0 CHECK(sms_opt_in IN (0,1))
+    );
+    CREATE TABLE IF NOT EXISTS notification_outbox (
+      id TEXT PRIMARY KEY, event_key TEXT UNIQUE NOT NULL, entity_id TEXT NOT NULL,
+      kind TEXT NOT NULL, channel TEXT NOT NULL CHECK(channel IN ('email','sms')),
+      recipient TEXT NOT NULL, payload_json TEXT NOT NULL,
+      status TEXT NOT NULL CHECK(status IN ('queued','processing','accepted','failed','uncertain','superseded')),
+      attempts INTEGER NOT NULL DEFAULT 0, available_at BIGINT NOT NULL,
+      locked_until BIGINT, locked_by TEXT, provider_id TEXT NOT NULL DEFAULT '', error_code TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS notification_due ON notification_outbox(status,available_at);
     CREATE TABLE IF NOT EXISTS login_attempts (
       throttle_key TEXT PRIMARY KEY, failures INTEGER NOT NULL, reset_at BIGINT NOT NULL
     );
@@ -45,9 +59,55 @@ function schemaSql(kind) {
       token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       expires_at BIGINT NOT NULL, created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS owner_profiles (
+      user_id TEXT PRIMARY KEY REFERENCES users(id), business_name TEXT NOT NULL,
+      business_type TEXT NOT NULL CHECK(business_type IN ('ip','organization')), created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS listings (
+      id TEXT PRIMARY KEY, owner_id TEXT REFERENCES users(id),
+      status TEXT NOT NULL CHECK(status IN ('draft','pending','published','rejected')),
+      data_json TEXT NOT NULL, moderation_note TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS listings_owner ON listings(owner_id,status);
+    CREATE TABLE IF NOT EXISTS listing_windows (
+      location_id TEXT NOT NULL REFERENCES listings(id), date TEXT NOT NULL,
+      start_time TEXT NOT NULL, end_time TEXT NOT NULL,
+      PRIMARY KEY(location_id,date)
+    );
     CREATE INDEX IF NOT EXISTS user_sessions_user ON user_sessions(user_id,expires_at);
+    CREATE TABLE IF NOT EXISTS oauth_identities (
+      provider TEXT NOT NULL, subject TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      email_at_link TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(provider,subject), UNIQUE(provider,user_id)
+    );
+    CREATE TABLE IF NOT EXISTS oauth_flows (
+      state_hash TEXT PRIMARY KEY, browser_hash TEXT NOT NULL, provider TEXT NOT NULL,
+      code_verifier TEXT NOT NULL, nonce TEXT NOT NULL, return_path TEXT NOT NULL,
+      link_user_id TEXT, link_session_hash TEXT, ip_hash TEXT NOT NULL, expires_at BIGINT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS oauth_flows_expiry ON oauth_flows(expires_at,ip_hash);
+    CREATE TABLE IF NOT EXISTS oauth_enrollments (
+      token_hash TEXT PRIMARY KEY, provider TEXT NOT NULL, subject TEXT NOT NULL,
+      email TEXT NOT NULL, first_name TEXT NOT NULL, last_name TEXT NOT NULL,
+      return_path TEXT NOT NULL, expires_at BIGINT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS payment_requests (
+      booking_id TEXT PRIMARY KEY REFERENCES bookings(id), requested_at TEXT NOT NULL,
+      instructions TEXT NOT NULL DEFAULT '', responded_at TEXT
+    );
     CREATE TABLE IF NOT EXISTS auth_rate_limits (
       throttle_key TEXT PRIMARY KEY, failures INTEGER NOT NULL, reset_at BIGINT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS booking_messages (
+      id ${serial}, booking_id TEXT NOT NULL REFERENCES bookings(id),
+      sender TEXT NOT NULL CHECK(sender IN ('client','owner')), body TEXT NOT NULL,
+      request_id TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(booking_id,sender,request_id)
+    );
+    CREATE INDEX IF NOT EXISTS booking_messages_page ON booking_messages(booking_id,id);
+    CREATE INDEX IF NOT EXISTS booking_messages_rate ON booking_messages(booking_id,sender,created_at);
+    CREATE TABLE IF NOT EXISTS booking_message_reads (
+      booking_id TEXT NOT NULL REFERENCES bookings(id),
+      actor TEXT NOT NULL CHECK(actor IN ('client','owner')), last_read_id BIGINT NOT NULL,
+      PRIMARY KEY(booking_id,actor)
     );
     CREATE TABLE IF NOT EXISTS phone_verifications (
       user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
