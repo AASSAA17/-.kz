@@ -83,6 +83,18 @@ function schemaSql(kind) {
     CREATE TABLE IF NOT EXISTS auth_rate_limits (
       throttle_key TEXT PRIMARY KEY, failures INTEGER NOT NULL, reset_at BIGINT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS booking_messages (
+      id ${serial}, booking_id TEXT NOT NULL REFERENCES bookings(id),
+      sender TEXT NOT NULL CHECK(sender IN ('client','owner')), body TEXT NOT NULL,
+      request_id TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(booking_id,sender,request_id)
+    );
+    CREATE INDEX IF NOT EXISTS booking_messages_page ON booking_messages(booking_id,id);
+    CREATE INDEX IF NOT EXISTS booking_messages_rate ON booking_messages(booking_id,sender,created_at);
+    CREATE TABLE IF NOT EXISTS booking_message_reads (
+      booking_id TEXT NOT NULL REFERENCES bookings(id),
+      actor TEXT NOT NULL CHECK(actor IN ('client','owner')), last_read_id BIGINT NOT NULL,
+      PRIMARY KEY(booking_id,actor)
+    );
     CREATE TABLE IF NOT EXISTS phone_verifications (
       user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       code_hash TEXT NOT NULL, expires_at BIGINT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,

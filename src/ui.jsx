@@ -31,6 +31,7 @@ export function Icon({ name, size = 20, ...props }) {
       </>
     ),
     check: <path d="m5 12 4 4L19 6" />,
+    message: <><path d="M21 15a3 3 0 0 1-3 3H9l-6 4V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3Z" /><path d="M7 8h10M7 12h7" /></>,
     search: (
       <>
         <circle cx="10" cy="10" r="6" />

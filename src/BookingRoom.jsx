@@ -4,6 +4,7 @@ import { ErrorBox, Icon, Link, Loading, Status } from "./ui";
 import { PREPARATION_KEY, preparationItems, readPreparation, writePreparation, teamCard, downloadTeamCard } from "./booking-room.mjs";
 import "./booking-room.css";
 import { PaymentTerms } from "./PaymentTerms";
+import BookingConversation from "./BookingConversation";
 
 const messages = {
   pending: { title: "Идея уже в работе.", text: "Заявка у студии. Здесь появится решение по выбранному времени; страница обновляется автоматически.", next: "Дождитесь подтверждения студии. До него время удерживается временно, а съёмка ещё не согласована." },
@@ -131,6 +132,7 @@ export default function BookingRoom({ token, locations }) {
           {active ? <Link className="text-link" to={`/director?${directorQuery}`}>Собрать тайминг в режиссёрской <Icon name="arrow" size={16} /></Link> : <div className="shoot-next-actions"><Link className="button primary" to={`/planner?${planQuery}`}>Выбрать новое время <Icon name="arrow" size={16} /></Link><Link className="text-link" to="/discover">Подобрать другую площадку</Link></div>}
         </section>
         <PaymentTerms token={token} status={booking.status} />
+        <section className="shoot-preparation"><h2>На связи с площадкой</h2><p>Уточните детали съёмки в личной переписке и посмотрите, как менялся статус заявки.</p><BookingConversation token={token} title={`${booking.locationName}, ${dateLabel(booking.date)}, ${booking.startTime}–${booking.endTime}`} /></section>
         {active && <PreparationChecklist key={booking.id} booking={booking} />}
         {active && <section className="shoot-team"><div className="shoot-team-icon"><Icon name="users" size={27} /></div><div><h2>Одна карточка. Все детали.</h2><p>Площадка, дата, время и статус на момент скачивания. Можно отправить команде, открыть без интернета или распечатать.</p><div className="shoot-team-actions"><button className="button" disabled={busy || !!error} onClick={() => downloadTeamCard(booking, result.checkedAt)}><Icon name="download" size={16} /> Скачать карточку</button><button className="text-link" disabled={busy || !!error} onClick={() => copy(teamCard(booking, result.checkedAt).text, "team")}>{copied === "team" ? "Текст скопирован" : "Скопировать детали"}<Icon name="share" size={16} /></button></div><small>Файл HTML без телефона, имени клиента и личной ссылки. Для печати откройте файл и нажмите Ctrl+P.</small></div></section>}
       </div><aside className="shoot-summary" aria-labelledby="shoot-details-title"><div className="shoot-summary-inner"><h2 id="shoot-details-title">{booking.locationName}</h2><dl><div><dt><Icon name="calendar" size={17} /> Дата</dt><dd>{dateLabel(booking.date)}</dd></div><div><dt><Icon name="clock" size={17} /> Время Астаны, UTC+5</dt><dd>{booking.startTime} - {booking.endTime}<small>{booking.duration} ч аренды</small></dd></div><div className="shoot-total"><dt>Стоимость аренды</dt><dd>{money(booking.totalPrice)}</dd></div></dl><p className="shoot-payment-note">Оплата вне сервиса. Условия согласуются со студией.</p>

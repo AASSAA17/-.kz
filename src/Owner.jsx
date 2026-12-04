@@ -3,6 +3,8 @@ import { api, astanaDate, dateLabel, locationImage, money } from './lib';
 import { ErrorBox, Link, Loading, Status } from './ui';
 import './marketplace.css';
 import { OwnerPaymentTerms } from './PaymentTerms';
+import BookingConversation from './BookingConversation';
+import { filterOwnerBookings } from './owner-inbox.mjs';
 
 const labels = { draft: 'Черновик', pending: 'На модерации', published: 'В каталоге', rejected: 'Нужны исправления' };
 const empty = { name: '', type: 'Студия', address: '', description: '', price: 15000, capacity: 4, area: 40, photos: '', video: '', quiet: 'unknown', amenities: '', included: '', rules: '' };
@@ -10,17 +12,20 @@ export default function Owner() {
   const [user, setUser] = useState(null), [data, setData] = useState(null), [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [editor, setEditor] = useState(null), [selected, setSelected] = useState('');
+  const [inbox, setInbox] = useState({ status: 'all', query: '', date: '' });
   const lock = useRef(false), mounted = useRef(true);
+  const conversationOpen = useRef(false);
+  const inboxStatus = useRef(null);
   async function load() {
     const session = await api('/auth/session'); if (!mounted.current) return;
     setUser(session.user);
-    if (session.user?.role === 'studio_owner') { const next = await api('/owner/dashboard'); if (mounted.current) { setData(next); setSelected(old => next.locations.some(l => l.id === old) ? old : next.locations[0]?.id || ''); } }
+    if (session.user?.role === 'studio_owner') { const next = await api('/owner/dashboard'); if (mounted.current && !conversationOpen.current) { setData(next); setSelected(old => next.locations.some(l => l.id === old) ? old : next.locations[0]?.id || ''); } }
     setReady(true);
   }
   useEffect(() => {
     mounted.current = true;
     load().catch(e => { if (mounted.current) { setError(e.message); setReady(true); } });
-    const tick = setInterval(() => { if (!lock.current) load().catch(e => { if (mounted.current) setError(e.message); }); }, 30000);
+    const tick = setInterval(() => { if (!lock.current && !conversationOpen.current) load().catch(e => { if (mounted.current) setError(e.message); }); }, 30000);
     return () => { mounted.current = false; clearInterval(tick); };
   }, []);
   async function run(task, message) {
@@ -29,6 +34,12 @@ export default function Owner() {
     catch (e) { setError(e.message); }
     finally { lock.current = false; setBusy(false); }
   }
+  const visibleBookings = filterOwnerBookings(data?.bookings || [], inbox);
+  const refreshInbox = async () => {
+    conversationOpen.current = false;
+    try { await load(); if (inbox.status === 'unread') requestAnimationFrame(() => inboxStatus.current?.focus()); }
+    catch (e) { if (mounted.current) setError(e.message); }
+  };
   return <section className="marketplace section">
     <div className="market-hero"><div><h1>Ваше пространство.<br /><span>Новые истории.</span></h1><p>Разместите площадку, откройте часы и принимайте заявки в одном кабинете.</p></div><span className="market-mark" aria-hidden="true">01<span>Откройте дверь<br />для новой съёмки</span></span></div>
     {error && <ErrorBox>{error}</ErrorBox>}{notice && <p className="notice" role="status">{notice}</p>}
@@ -48,7 +59,9 @@ export default function Owner() {
         <div className="market-panel"><h3>Открытые смены и блокировки</h3>{data.windows.filter(w => w.location_id === selected && w.date >= astanaDate()).map(w => <div className="schedule-row" key={w.date}><span>{dateLabel(w.date)}<b>{w.start_time}-{w.end_time}</b></span><button className="button" disabled={busy} onClick={() => run(() => api(`/owner/locations/${selected}/schedule/${w.date}`, { method: 'DELETE' }), 'День закрыт.')}>Закрыть день</button></div>)}{data.blocks.filter(b => b.locationId === selected && b.date >= astanaDate()).map(b => <div className="schedule-row" key={b.id}><span>{dateLabel(b.date)}<b>{b.startTime}-{b.endTime}, закрыто</b><small>{b.reason}</small></span><button className="button" disabled={busy} onClick={() => run(() => api('/owner/blocks/' + b.id, { method: 'DELETE' }), 'Блокировка снята.')}>Снять блокировку</button></div>)}<p className="panel-note">Нет открытой смены, нет доступных слотов. Уменьшить смену или закрыть день с действующей заявкой нельзя.</p></div>
       </>}
       <div className="market-heading"><div><h2>Входящие заявки</h2></div><button className="button" disabled={busy} onClick={() => run(async () => {}, 'Кабинет обновлён.')}>Обновить</button></div><p>Заявка удерживает время на два рабочих часа, 09:00-21:00. После подтверждения статус обновится в личной комнате клиента автоматически. SMS и email пока не отправляются.</p>
-      <div className="owner-requests">{data.bookings.map(b => <BookingDecision key={b.id} booking={b} busy={busy} payment={instructions => run(() => api('/owner/bookings/' + b.id + '/payment', { method: 'POST', body: JSON.stringify({ instructions }) }), 'Условия отправлены в личную комнату клиента.')} change={(status, reason) => run(() => api('/owner/bookings/' + b.id, { method: 'PATCH', body: JSON.stringify({ status, reason }) }), 'Статус изменён. Клиент увидит обновление в своей заявке.')} />)}</div>{!data.bookings.length && <p className="market-panel">Заявок пока нет. После публикации поделитесь ссылкой на карточку.</p>}
+      <div className="owner-inbox-filters"><label className="field">Найти заявку<input type="search" maxLength={100} placeholder="Клиент, телефон или площадка" value={inbox.query} onChange={e => setInbox({ ...inbox, query: e.target.value })} /></label><label className="field">Статус заявок<select ref={inboxStatus} value={inbox.status} onChange={e => setInbox({ ...inbox, status: e.target.value })}><option value="all">Все заявки</option><option value="unread">Новые сообщения</option><option value="pending">Ждут ответа</option><option value="confirmed">Подтверждённые</option><option value="closed">Закрытые</option></select></label><label className="field">Дата съёмки<input type="date" value={inbox.date} onChange={e => setInbox({ ...inbox, date: e.target.value })} /></label><button type="button" className="button" onClick={() => setInbox({ status: 'all', query: '', date: '' })}>Сбросить</button></div>
+      <p className="owner-inbox-summary" role="status">Показано {visibleBookings.length} из {data.bookings.length}. С новыми сообщениями: {data.bookings.filter(b => b.unreadMessages > 0).length}</p>
+      <div className="owner-requests">{visibleBookings.map(b => <BookingDecision key={b.id} booking={b} busy={busy} onSeen={refreshInbox} onOpen={() => { conversationOpen.current = true; }} payment={instructions => run(() => api('/owner/bookings/' + b.id + '/payment', { method: 'POST', body: JSON.stringify({ instructions }) }), 'Условия отправлены в личную комнату клиента.')} change={(status, reason) => run(() => api('/owner/bookings/' + b.id, { method: 'PATCH', body: JSON.stringify({ status, reason }) }), 'Статус изменён. Клиент увидит обновление в своей заявке.')} />)}</div>{!data.bookings.length ? <p className="market-panel">Заявок пока нет. После публикации поделитесь ссылкой на карточку.</p> : !visibleBookings.length && <p className="market-panel">По выбранным условиям заявок нет. Измените фильтры или нажмите «Сбросить».</p>}
     </>}
   </section>;
 }
@@ -63,7 +76,7 @@ function ListingWizard({ initial, busy, cancel, save }) {
     <div className="market-actions">{step > 1 && <button className="button" type="button" disabled={busy} onClick={() => setStep(step-1)}>Назад</button>}<button className="button primary" disabled={busy}>{busy ? 'Сохраняем…' : step === 3 ? 'Сохранить черновик' : 'Продолжить'}</button><button type="button" className="button" disabled={busy} onClick={cancel}>Отмена</button></div>
   </form>;
 }
-function BookingDecision({ booking: b, busy, change, payment }) {
+function BookingDecision({ booking: b, busy, change, payment, onSeen, onOpen }) {
   const [reason, setReason] = useState('');
-  return <article className="market-panel"><Status value={b.status} /><h3>{b.locationName}</h3><p>{dateLabel(b.date)}, {b.startTime}-{b.endTime}<br /><strong>{money(b.totalPrice)}</strong></p><p>{b.name}<br /><a href={'tel:' + b.phone}>{b.phone}</a></p>{b.comment && <p>{b.comment}</p>}{b.reason && <p className="panel-note">{b.reason}</p>}{b.status === 'pending' && <p className="panel-note">Ответить до {new Date(b.expiresAt).toLocaleString('ru-RU',{ timeZone: 'Asia/Almaty' })} по Астане</p>}{['pending','confirmed'].includes(b.status) && <><label className="field">Причина отказа или отмены<input maxLength="500" value={reason} onChange={e => setReason(e.target.value)} placeholder="Обязательно для отказа и отмены" /></label><div className="market-actions">{b.status === 'pending' && <><button className="button primary" disabled={busy} onClick={() => change('confirmed','')}>Подтвердить</button><button className="button" disabled={busy || reason.trim().length < 3} onClick={() => change('rejected',reason)}>Отклонить</button></>}<button className="button" disabled={busy || reason.trim().length < 3} onClick={() => change('cancelled',reason)}>Отменить аренду</button></div></>}<OwnerPaymentTerms booking={b} busy={busy} send={payment} /></article>;
+  return <article className="market-panel"><Status value={b.status} /><h3>{b.locationName}</h3><p>{dateLabel(b.date)}, {b.startTime}-{b.endTime}<br /><strong>{money(b.totalPrice)}</strong></p><p>{b.name}<br /><a href={'tel:' + b.phone}>{b.phone}</a></p>{b.comment && <p>{b.comment}</p>}{b.reason && <p className="panel-note">{b.reason}</p>}{b.status === 'pending' && <p className="panel-note">Ответить до {new Date(b.expiresAt).toLocaleString('ru-RU',{ timeZone: 'Asia/Almaty' })} по Астане</p>}{['pending','confirmed'].includes(b.status) && <><label className="field">Причина отказа или отмены<input maxLength="500" value={reason} onChange={e => setReason(e.target.value)} placeholder="Обязательно для отказа и отмены" /></label><div className="market-actions">{b.status === 'pending' && <><button className="button primary" disabled={busy} onClick={() => change('confirmed','')}>Подтвердить</button><button className="button" disabled={busy || reason.trim().length < 3} onClick={() => change('rejected',reason)}>Отклонить</button></>}<button className="button" disabled={busy || reason.trim().length < 3} onClick={() => change('cancelled',reason)}>Отменить аренду</button></div></>}<BookingConversation bookingId={b.id} title={`${b.locationName}, ${dateLabel(b.date)}, ${b.startTime}–${b.endTime}`} unreadMessages={b.unreadMessages} onSeen={onSeen} onOpen={onOpen} /><OwnerPaymentTerms booking={b} busy={busy} send={payment} /></article>;
 }

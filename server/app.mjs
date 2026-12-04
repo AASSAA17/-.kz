@@ -13,6 +13,7 @@ import { createMarketplace } from "./marketplace.mjs";
 import { createHelpResponder, containsPrivateData, localHelpSelection } from './assistant.mjs';
 import { createOAuth, oauthConfiguration, exchangeOAuth } from './oauth.mjs';
 import { createPaymentRequests } from './payment-requests.mjs';
+import { createConversations, unreadMessagesSql } from './conversations.mjs';
 import { rankSpaces, shootScenes, startPeriods } from "../shared/discovery.mjs";
 import { buildStudioOverview, studioDays } from "./studio-overview.mjs";
 
@@ -225,6 +226,7 @@ function bookingDto(row, locations = []) {
     status: row.status,
     expiresAt: row.expires_at,
     createdAt: row.created_at,
+    unreadMessages: Number(row.unread_messages || 0),
   };
 }
 function staffBookingDto(row, locations = []) {
@@ -468,6 +470,7 @@ export async function createApp({
   const answerHelp = createHelpResponder(assistantGenerate);
   const oauth = createOAuth({ db, now, production, allowedOrigin, fail, send, jsonBody, textField, normalizePhone, userSession, setUserCookie, configs: oauthConfigs, exchange: oauthExchange });
   const paymentRequests = createPaymentRequests({ db, now, fail, send, jsonBody, textField, requireUser, inventoryKey, audit });
+  const conversations = createConversations({ db, now, fail, send, jsonBody, textField, requireUser, inventoryKey, expire });
   const helpRequests = new Map();
   const marketplace = await createMarketplace({ db, now, fail, textField, requireUser, requireAdmin, jsonBody, send, validateDate, inventoryKey, interval, expire, conflict, audit, bookingDto: staffBookingDto, blockDto });
   async function api(req, res, url) {
@@ -495,6 +498,7 @@ export async function createApp({
       return send(res, 200, await answerHelp(question));
     }
     if (await oauth.handle(req, res, path, method, url)) return;
+    if (await conversations.handle(req, res, path, method, url)) return;
     if (await paymentRequests.handle(req, res, path, method)) return;
     if (await marketplace.handle(req, res, path, method)) return;
     const allLocations = await marketplace.catalog();
@@ -898,7 +902,7 @@ export async function createApp({
       const rows = await db.prepare("SELECT id,location_id,date FROM bookings WHERE user_id=?").all(user.id);
       // Use the same inventory locks as public reads and mutations when expiring holds.
       for (const row of rows) await db.transaction(tx => expire(tx, row.location_id, row.date), [inventoryKey(row.location_id, row.date)]);
-      const bookings = await db.prepare("SELECT * FROM bookings WHERE user_id=? ORDER BY created_at DESC,id").all(user.id);
+      const bookings = await db.prepare(`SELECT b.*,${unreadMessagesSql('client')} AS unread_messages FROM bookings b WHERE b.user_id=? ORDER BY b.created_at DESC,b.id`).all(user.id);
       return send(res, 200, { bookings: bookings.map(publicBooking) });
     }
     if (method === "GET" && path === "/api/admin/session")
