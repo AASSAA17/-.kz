@@ -97,10 +97,10 @@ function Schedule({ locations }) {
 
   return (
     <section className="planner" aria-labelledby="planner-title">
-      <Link to="/#locations" className="planner-back">← Каталог локаций</Link>
+      <Link to="/#locations" className="planner-back">Каталог локаций</Link>
       <header className="planner-heading">
         <div>
-          <h1 id="planner-title">Планировщик <em>съёмки</em></h1>
+          <h1 id="planner-title">Планировщик <span>съёмки</span></h1>
           <p>Сравните до трёх локаций, найдите свободное время и поделитесь планом с командой.</p>
         </div>
         <button type="button" className="button planner-share" onClick={copyPlan}><Icon name="share" size={18} /> Скопировать ссылку</button>
@@ -176,7 +176,7 @@ function Schedule({ locations }) {
                           <td key={date}>
                             {displayed.length ? <div className="planner-times">
                               {displayed.map((time) => <Link key={time} to={bookingLink(id, date, duration, time)} aria-label={`${loc.name}, ${dateLabel(date)}, ${time}`}>{time}</Link>)}
-                            </div> : <span className="planner-unavailable" aria-label="Свободных интервалов нет">—</span>}
+                            </div> : <span className="planner-unavailable" aria-label="Свободных интервалов нет">Нет</span>}
                           </td>
                         );
                       })}

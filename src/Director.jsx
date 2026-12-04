@@ -48,8 +48,8 @@ function downloadBrief(brief, matches, space) {
     "", "Шот-лист",
     ...brief.shots.map((shot) => `[${shot.done ? "x" : " "}] ${shot.text}`),
     "", "План съёмочного дня (не подтверждает бронирование)",
-    `Планируемая аренда: ${brief.dayPlan.start} — ${schedule.end}`,
-    ...schedule.rows.map((task) => `${task.from} — ${task.through} · ${task.title} · ${task.minutes} мин`),
+    `Планируемая аренда: ${brief.dayPlan.start}, ${schedule.end}`,
+    ...schedule.rows.map((task) => `${task.from}, ${task.through} · ${task.title} · ${task.minutes} мин`),
     ...(schedule.overrun ? [`Внимание: план превышает аренду на ${schedule.overrun} мин.`] : [`Резерв: ${schedule.remaining} мин.`]),
     ...(schedule.afterClosing ? ["Внимание: выход за рабочее время студии (21:00)."] : []),
     "", "Подготовка",
@@ -112,7 +112,7 @@ export default function Director({ locations, error, retry }) {
       <header className="director-hero">
         <img key={mood.image} src={`/images/${mood.image}.jpg`} alt="" />
         <div>
-          <Link to="/#locations" className="director-back">← Каталог локаций</Link>
+          <Link to="/#locations" className="director-back">Каталог локаций</Link>
           <h1>Режиссёрская</h1>
           <p>Подберите место под идею и соберите шот-лист для команды.</p>
         </div>

@@ -29,7 +29,7 @@ export default function Assistant({ path }) {
     <dialog ref={dialog} id="site-assistant" className="assistant-dialog" aria-labelledby="assistant-title" onClose={cancelRequest} onClick={e => { if(e.target===e.currentTarget) dialog.current.close(); }}>
       <header><div className="assistant-emblem"><Icon name="spark" size={23} /></div><div><h2 id="assistant-title">На связи со съёмкой</h2><p>Помощник по сервису</p></div><button aria-label="Закрыть помощника" onClick={() => dialog.current.close()}><Icon name="close" /></button></header>
       <div className="assistant-body">
-        <div className="assistant-welcome"><span className="eyebrow">ОТ ВОПРОСА К ДЕЙСТВИЮ</span><h3>С чего начнём?</h3><p>Помогу разобраться с площадками, расписанием и заявкой. Можно спросить на русском или қазақша.</p></div>
+        <div className="assistant-welcome"><h3>С чего начнём?</h3><p>Помогу разобраться с площадками, расписанием и заявкой. Можно спросить на русском или қазақша.</p></div>
         <div className="assistant-prompts">{prompts.map(text=><button key={text} disabled={busy} onClick={()=>ask(text)}>{text}</button>)}</div>
         <div role="log" aria-live="polite" aria-relevant="additions" className="assistant-messages">{messages.map((m,i)=><div key={i} className={'assistant-message '+m.role}>
           {m.role==='user' ? <p>{m.text}</p> : <><span className="assistant-mode">{m.mode==='ai' ? 'ИИ · проверенная справка' : 'Справочник сервиса'}</span>{m.cards.map(card=><section key={card.id}><h4>{card.title}</h4><p>{card.text}</p><Link className="assistant-action" to={card.href} onClick={()=>dialog.current.close()}>{card.title}</Link></section>)}<small>{m.notice}</small></>}
@@ -37,7 +37,7 @@ export default function Assistant({ path }) {
         {busy && <p role="status" className="assistant-thinking"><span /> Подбираю полезные разделы…</p>}
         {error && <p role="alert" className="assistant-error">{error}</p>}<div ref={end} />
       </div>
-      <form onSubmit={e=> { e.preventDefault(); ask(question.current.value); }}><label className="sr-only" htmlFor="assistant-question">Ваш вопрос</label><textarea ref={question} id="assistant-question" placeholder="Например: как разместить студию?" minLength={3} maxLength={1000} rows={2} required disabled={busy} onKeyDown={e=> { if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form.requestSubmit(); } }} /><button disabled={busy} aria-label="Отправить вопрос"><Icon name="arrow" /></button><small>Здесь достаточно вопроса о сервисе — без контактов и личных ссылок. Диалог хранится только до перезагрузки страницы.</small></form>
+      <form onSubmit={e=> { e.preventDefault(); ask(question.current.value); }}><label className="sr-only" htmlFor="assistant-question">Ваш вопрос</label><textarea ref={question} id="assistant-question" placeholder="Например: как разместить студию?" minLength={3} maxLength={1000} rows={2} required disabled={busy} onKeyDown={e=> { if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form.requestSubmit(); } }} /><button disabled={busy} aria-label="Отправить вопрос"><Icon name="arrow" /></button><small>Здесь достаточно вопроса о сервисе, без контактов и личных ссылок. Диалог хранится только до перезагрузки страницы.</small></form>
     </dialog>
   </>;
 }

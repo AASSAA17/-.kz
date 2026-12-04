@@ -54,7 +54,7 @@ function AccountForm({ path }) {
       <p><Link to="/login">Уже есть аккаунт? Войти</Link></p>
     </> : <form onSubmit={submit}>
       <p>{isRegister ? "Создайте аккаунт: новые заявки, отправленные после входа, появятся в кабинете." : isVerify ? "SMS не отправляется. Используйте показанный ниже одноразовый код в течение пяти минут. Это не проверка владения телефоном." : "Войдите, чтобы увидеть заявки, отправленные из вашего аккаунта."}</p>
-      {isRegister && <p className="panel-note">Пока SMS не подключены, используйте вымышленные контактные данные. Пароль: 12–128 символов, буквы, цифры и специальный символ.</p>}
+      {isRegister && <p className="panel-note">Пока SMS не подключены, используйте вымышленные контактные данные. Пароль: от 12 до 128 символов, буквы, цифры и специальный символ.</p>}
       {message ? <><p className="success" role="status">{message}</p><Link to="/login" className="button primary full">Перейти ко входу</Link></> : <>
         {isRegister && <><Field label="Имя" name="firstName" minLength={2} maxLength={60} autoComplete="given-name" /><Field label="Фамилия" name="lastName" minLength={2} maxLength={60} autoComplete="family-name" /><Field label="Телефон Казахстана" name="phone" type="tel" placeholder="+7 700 000 00 00" autoComplete="tel" maxLength={25} /></>}
         <Field label="Email" name="email" type="email" autoComplete="email" maxLength={254} defaultValue={isVerify ? sessionStorage.getItem("verifyEmail") || "" : undefined} />
@@ -86,7 +86,7 @@ function Profile() {
   return <section className="section profile-section"><div className="profile-heading"><h1>Личный кабинет</h1>{user && <button className="button" onClick={logout} disabled={busy}>Выйти</button>}</div>
     {error && <><ErrorBox>{error}</ErrorBox><p><Link to="/login">Перейти ко входу</Link></p></>}
     {!user && busy ? <Loading /> : user && <><p>{user.firstName} {user.lastName}<br />{user.email} · {user.phone}</p><div className="profile-heading"><h2>Мои заявки</h2><button className="button" disabled={busy} onClick={load}>{busy ? "Обновляем…" : "Обновить"}</button></div><p className="panel-note">Здесь видны заявки, отправленные после входа в аккаунт. Для гостевых заявок используйте сохранённую личную ссылку.</p>
-      {bookings.length ? <div className="profile-bookings">{bookings.map(b => <article className="profile-booking" key={b.id}><h3>{b.locationName}</h3><Status value={b.status} /><p>{dateLabel(b.date)} · {b.startTime}–{b.endTime}<br />{money(b.totalPrice)}</p><Link className="text-link" to={`/booking/${b.publicToken}`}>Открыть заявку →</Link></article>)}</div> : <p>Заявок пока нет. Выберите площадку и отправьте первую заявку.</p>}
+      {bookings.length ? <div className="profile-bookings">{bookings.map(b => <article className="profile-booking" key={b.id}><h3>{b.locationName}</h3><Status value={b.status} /><p>{dateLabel(b.date)} · {b.startTime}-{b.endTime}<br />{money(b.totalPrice)}</p><Link className="text-link" to={`/booking/${b.publicToken}`}>Открыть заявку </Link></article>)}</div> : <p>Заявок пока нет. Выберите площадку и отправьте первую заявку.</p>}
       <div className="market-actions"><Link to="/#locations" className="button primary">Выбрать локацию</Link><Link to="/owner" className="button">Кабинет владельца</Link></div><SocialConnections /></>}
     {!user && !busy && <button className="button" onClick={load}>Повторить загрузку</button>}
   </section>;

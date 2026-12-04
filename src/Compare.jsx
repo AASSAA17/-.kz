@@ -56,9 +56,9 @@ function Comparison({ locations, selected, toggle }) {
   }, []);
 
   return <div className="comparison section">
-    <Link to={fromBrief ? '/brief?' + briefQuery({ ...linked, ...settings }) : '/#locations'} className="back-link">{fromBrief ? '← Вернуться к брифу' : '← Вернуться к локациям'}</Link>
+    <Link to={fromBrief ? '/brief?' + briefQuery({ ...linked, ...settings }) : '/#locations'} className="back-link">{fromBrief ? 'Вернуться к брифу' : 'Вернуться к локациям'}</Link>
     <header className="comparison-heading">
-      <div><div className="eyebrow">Меньше вкладок. Больше ясности.</div><h1>Выберите своё<br /><em>пространство.</em></h1></div>
+      <div><h1>Выберите своё<br /><span>пространство.</span></h1></div>
       <p>Сравните площадки под одну съёмку: от стоимости аренды до света и гримёрной.</p>
     </header>
     <section className="compare-controls" aria-label="Параметры съёмки">
@@ -94,11 +94,11 @@ function Comparison({ locations, selected, toggle }) {
       </div>
       {differences && items.length > 1 && !visibleRows.length && <p className="panel-note">По выбранным характеристикам площадки совпадают.</p>}
       <div className="compare-next">
-        <div><strong>Место выбрали. Теперь — время.</strong><p>Проверьте свободные часы для этой подборки в одном расписании.</p></div>
+        <div><strong>Место выбрали. Теперь, время.</strong><p>Проверьте свободные часы для этой подборки в одном расписании.</p></div>
         {dateError ? <button className="button primary" disabled>Уточните дату съёмки</button> : <Link className="button primary" to={"/planner?" + planParams}><Icon name="calendar" size={18} /> Проверить расписание <Icon name="arrow" size={18} /></Link>}
       </div>
-      <p className="compare-footnote">Стоимость на участника — аренда, разделённая на размер команды, с округлением вверх до тенге. «Не указано» означает отсутствие сведений в каталоге. Подборка не гарантирует свободное время; доступность проверяется в расписании.</p>
-    </> : <div className="compare-empty"><Icon name="compare" size={38} /><h2>Начните с двух фаворитов.</h2><p>Выберите площадки выше — стоимость и характеристики появятся здесь.</p></div>}
+      <p className="compare-footnote">Стоимость на участника, аренда, разделённая на размер команды, с округлением вверх до тенге. «Не указано» означает отсутствие сведений в каталоге. Подборка не гарантирует свободное время; доступность проверяется в расписании.</p>
+    </> : <div className="compare-empty"><Icon name="compare" size={38} /><h2>Начните с двух фаворитов.</h2><p>Выберите площадки выше, стоимость и характеристики появятся здесь.</p></div>}
   </div>;
 }
 

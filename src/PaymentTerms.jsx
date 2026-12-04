@@ -14,7 +14,7 @@ export function PaymentTerms({ token, status }) {
     catch(e){if(active.current)setError(e.message);}
     finally {lock.current=false;if(active.current)setBusy(false);}
   }
-  return <section className="payment-terms"><div className="payment-terms-heading"><Icon name="wallet" size={26} /><div><span className="eyebrow">ПРОЗРАЧНЫЕ УСЛОВИЯ</span><h2>Аренда и оплата</h2></div></div>
+  return <section className="payment-terms"><div className="payment-terms-heading"><Icon name="wallet" size={26} /><div><h2>Аренда и оплата</h2></div></div>
     {data&&<div className="payment-amount"><strong>{money(data.amount)}</strong><span>Сумма аренды из вашей заявки</span></div>}
     <p>Оплата согласовывается напрямую с владельцем. Сайт не списывает деньги и не подтверждает банковские переводы.</p>
     {error&&<ErrorBox>{error}</ErrorBox>}

@@ -148,7 +148,7 @@ export default function Admin({ locations }) {
     return (
       <section className="login-section section">
         <div className="login-aside">
-          <div className="eyebrow">ЗА КАДРОМ / КАБИНЕТ СТУДИИ</div>
+
           <h1>
             Все съёмки.
             <br />
@@ -188,7 +188,7 @@ export default function Admin({ locations }) {
             Доступ предназначен для команды студии. Используйте выданный вам пароль.
           </p>
           <Link to="/" className="text-link">
-            ← Вернуться к сайту
+            Вернуться к сайту
           </Link>
         </form>
       </section>
@@ -197,7 +197,7 @@ export default function Admin({ locations }) {
     <section className="admin section">
       <div className="admin-heading">
         <div>
-          <div className="eyebrow">ЗА КАДРОМ</div>
+
           <h1>
             Кабинет студии<span className="orange">.</span>
           </h1>
@@ -449,7 +449,7 @@ export default function Admin({ locations }) {
                         )?.name}
                     </h3>
                     <p>
-                      {dateLabel(b.date)} · {b.startTime} — {b.endTime}
+                      {dateLabel(b.date)} · {b.startTime} - {b.endTime}
                     </p>
                     <p className="muted">{b.reason}</p>
                   </div>
@@ -497,7 +497,7 @@ function BookingRow({ booking: b, busy, onAction }) {
           <span>Съёмка</span>
           <b>{dateLabel(b.date)}</b>
           <p>
-            {b.startTime} — {b.endTime} · {b.duration} ч.
+            {b.startTime} - {b.endTime} · {b.duration} ч.
           </p>
         </div>
         <div>

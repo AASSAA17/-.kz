@@ -148,7 +148,7 @@ export default function LocationDetail({ location, selected, toggleCompare }) {
       if (!data.slots.some((slot) => slot.time === time && slot.available)) {
         setConflict({ date, time });
         forgetChoice(location.id, { date, duration, time });
-        setSubmitError("За время заполнения выбранный интервал стал недоступен. Контакты сохранены на этой странице — выберите другой вариант.");
+        setSubmitError("За время заполнения выбранный интервал стал недоступен. Контакты сохранены на этой странице, выберите другой вариант.");
         setRefresh((value) => value + 1);
         goStep(1);
         return;
@@ -211,12 +211,12 @@ export default function LocationDetail({ location, selected, toggleCompare }) {
   return (
     <div className="detail section">
       <Link to={fromBrief ? "/brief?" + briefQuery({ ...originalBrief, date, duration, time: time || originalBrief.time }) : catalogReturnPath(params.get('catalog'),astanaDate(),astanaDate(90))} className="back-link">
-        {fromBrief ? '← Вернуться к брифу' : '← Вернуться к подборке'}
+        <Icon name="left" size={16} />{fromBrief ? 'Вернуться к брифу' : 'Вернуться к подборке'}
       </Link>
       <div className="detail-heading">
         <div>
-          <div className="eyebrow">АСТАНА / {location.type}</div>
           <h1>{location.name}</h1>
+          <p className="location-kind">{location.type}, Астана</p>
           <p>
             <Icon name="pin" size={17} />
             {location.address || "Астана, образец карточки"}
@@ -242,12 +242,12 @@ export default function LocationDetail({ location, selected, toggleCompare }) {
             </span>
             <span>
               <Icon name="clock" />
-              {location.demo ? '09:00 — 21:00' : 'По расписанию владельца'}
+              {location.demo ? '09:00-21:00' : 'По расписанию владельца'}
             </span>
           </div>
           <h2 className="small-heading">Характер пространства</h2>
           <p className="detail-description">{location.description}</p>
-          {location.demo === false && <><h3>Входит в аренду</h3><p>{location.included?.join(', ') || 'Владелец не указал комплектацию'}</p><p><strong>Тишина для записи:</strong> {location.quiet === 'confirmed' ? 'Подтверждена владельцем' : location.quiet === 'no' ? 'Владелец предупредил о шуме' : 'Не подтверждена владельцем'}</p>{location.video && <a className="text-link" href={location.video} target="_blank" rel="noopener noreferrer">Видео от входа до зоны съёмки ↗</a>}</>}
+          {location.demo === false && <><h3>Входит в аренду</h3><p>{location.included?.join(', ') || 'Владелец не указал комплектацию'}</p><p><strong>Тишина для записи:</strong> {location.quiet === 'confirmed' ? 'Подтверждена владельцем' : location.quiet === 'no' ? 'Владелец предупредил о шуме' : 'Не подтверждена владельцем'}</p>{location.video && <a className="text-link" href={location.video} target="_blank" rel="noopener noreferrer">Видео от входа до зоны съёмки </a>}</>}
           <h3 id="amenities">Всё для вашего кадра</h3>
           <div className="amenities">
             {location.amenities?.map((a) => (
@@ -393,7 +393,7 @@ export default function LocationDetail({ location, selected, toggleCompare }) {
                   </span>
                   <b>{money(location.price * duration)}</b>
                 </div>
-                {time && <div className="booking-selected-time" role="status"><Icon name="calendar" size={18} /><span>{dateLabel(date)}<b>{time} — {end} · {duration} ч</b></span><Icon name="check" size={18} /></div>}
+                {time && <div className="booking-selected-time" role="status"><Icon name="calendar" size={18} /><span>{dateLabel(date)}<b>{time} - {end} · {duration} ч</b></span><Icon name="check" size={18} /></div>}
                 <button
                   type="button"
                   className="button primary full"
@@ -414,7 +414,7 @@ export default function LocationDetail({ location, selected, toggleCompare }) {
                   {dateLabel(date)}
                   <br />
                   <b>
-                    {time} — {end} · {duration} ч.
+                    {time} - {end} · {duration} ч.
                   </b>
                   <button
                     type="button"
@@ -484,7 +484,7 @@ export default function LocationDetail({ location, selected, toggleCompare }) {
               <>
                 <h3 ref={stageTitle} tabIndex={-1}>Всё верно? Отправим.</h3>
                 <p className="booking-step-intro">Проверьте площадку, время и контакты. Оплата на сайте не требуется.</p>
-                <div className="booking-final-card"><div><Icon name="camera" size={18} /><strong>{location.name}</strong></div><dl><div><dt>Дата</dt><dd>{dateLabel(date)}</dd></div><div><dt>Время Астаны</dt><dd>{time} — {end} · {duration} ч</dd></div><div><dt>Имя</dt><dd>{name}</dd></div><div><dt>Телефон</dt><dd>{displayPhone(phone)}</dd></div></dl>{comment && <p className="booking-review-comment"><span>Комментарий</span>{comment}</p>}<div className="booking-review-edit"><button className="text-link" type="button" disabled={busy} onClick={() => goStep(1)}>Изменить время</button><button className="text-link" type="button" disabled={busy} onClick={() => goStep(2)}>Изменить контакты</button></div></div>
+                <div className="booking-final-card"><div><Icon name="camera" size={18} /><strong>{location.name}</strong></div><dl><div><dt>Дата</dt><dd>{dateLabel(date)}</dd></div><div><dt>Время Астаны</dt><dd>{time} - {end} · {duration} ч</dd></div><div><dt>Имя</dt><dd>{name}</dd></div><div><dt>Телефон</dt><dd>{displayPhone(phone)}</dd></div></dl>{comment && <p className="booking-review-comment"><span>Комментарий</span>{comment}</p>}<div className="booking-review-edit"><button className="text-link" type="button" disabled={busy} onClick={() => goStep(1)}>Изменить время</button><button className="text-link" type="button" disabled={busy} onClick={() => goStep(2)}>Изменить контакты</button></div></div>
                 {checkedAt && <p className="booking-preflight-note"><Icon name="check" size={14} />Время проверено в {new Date(checkedAt).toLocaleTimeString("ru-RU", { timeZone: "Asia/Almaty", hour: "2-digit", minute: "2-digit" })} по Астане. До отправки интервал не удерживается.</p>}
                 <label className="checkbox-label">
                   <input
@@ -519,7 +519,7 @@ export default function LocationDetail({ location, selected, toggleCompare }) {
           </form>
         </aside>
       </div>
-      <div className="mobile-booking-bar"><div><strong>{money(location.price * duration)}</strong><span>{duration} ч · {time ? `${time} — ${end}` : "Выберите начало съёмки"}</span></div><button className="button primary" disabled={busy || (step === 3 && !consent)} onClick={() => {
+      <div className="mobile-booking-bar"><div><strong>{money(location.price * duration)}</strong><span>{duration} ч · {time ? `${time} - ${end}` : "Выберите начало съёмки"}</span></div><button className="button primary" disabled={busy || (step === 3 && !consent)} onClick={() => {
         if (step === 1 && time && !loading && !error) goStep(2);
         else if (step > 1) bookingForm.current?.requestSubmit();
         bookingPanel.current?.focus({ preventScroll: true });

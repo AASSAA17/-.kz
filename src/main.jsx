@@ -25,6 +25,7 @@ import "./cinema.css";
 import "./experience.css";
 import "./studio.css";
 import "./continuity.css";
+import "./hallmark.css";
 
 const Admin = React.lazy(() => import("./Admin.jsx"));
 const BookingRoom = React.lazy(() => import("./BookingRoom.jsx"));
@@ -106,6 +107,7 @@ function Footer() {
         Модерация и управление <Icon name="diagonal" size={14} />
       </Link>
       <a href="/team.html">Команда проекта</a>
+      <a href="https://github.com/AASSAA17/-.kz/blob/semka-shoot-planner/docs/image-credits.md" target="_blank" rel="noopener noreferrer">Источники фотографий</a>
     </footer>
   );
 }
@@ -225,11 +227,10 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
       <section className="discovery-hero" aria-labelledby="discovery-title">
         <div className="discovery-content">
           <div className="discovery-intro">
-            <div className="eyebrow"><Icon name="pin" size={15} /> Локации для съёмок в Астане</div>
-            <h1 id="discovery-title">Найдите место<br /><em>для своего кадра.</em></h1>
-            <p>Выберите студию, крышу или открытую площадку, проверьте свободное время и соберите план съёмки.</p>
+            <h1 id="discovery-title">Локации для съёмок в Астане</h1>
+            <p>Студии, лофты и открытые площадки. Выберите дату и свободное время.</p>
             <div className="discovery-actions">
-              <Link to="/brief" className="button primary">Подобрать под идею <Icon name="spark" size={18} /></Link>
+              <Link to="/brief" className="button hero-brief">Подобрать по брифу <Icon name="spark" size={18} /></Link>
               <a href="#locations" className="button hero-secondary">Смотреть локации <Icon name="diagonal" size={18} /></a>
             </div>
             <Link to="/director" className="hero-workspace-link">Есть идея? Соберите бриф и тайминг <Icon name="arrow" size={15} /></Link>
@@ -248,7 +249,7 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
       </section>
       <RecentSpaces locations={locations} />
       <section className="shoot-formats section" aria-labelledby="formats-title">
-        <div className="formats-heading"><div><span className="eyebrow">Начните с идеи</span><h2 id="formats-title">Что будем снимать?</h2></div><p>Выберите формат — подскажем подходящие пространства.</p></div>
+        <div className="formats-heading"><div><h2 id="formats-title">Что будем снимать?</h2></div><p>Выберите формат, чтобы сузить подборку.</p></div>
         <div className="format-grid">{shootFormats.map((item, index) => <button key={item.id} type="button" aria-pressed={format === item.id} onClick={() => {
           setCriteria(old => ({ ...old, scene: format === item.id ? "" : item.id, type: "Все локации", q: "", saved: false }));
           document.getElementById("locations")?.scrollIntoView();
@@ -261,7 +262,6 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
       <section id="locations" className="catalog section">
         <div className="section-heading">
           <div>
-            <div className="eyebrow">Каталог · Астана</div>
             <h2 ref={resultsHeading} tabIndex={-1}>Площадки для съёмок</h2>
           </div>
           <p>
@@ -370,12 +370,12 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
                 <Link to={detailLink(loc.id)} className="location-card-main">
                 <div className="card-image">
                   <img src={locationImage(loc)} alt={loc.name} loading="lazy" />
-                  <span className="card-type">{loc.type}{loc.demo ? ' · Образец' : ''}</span>
                 </div>
                 <div className="card-body">
                   <div className="card-title">
                     <h3>{loc.name}</h3>
                   </div>
+                  <span className="card-type">{loc.type}{loc.demo ? ', образец карточки' : ''}</span>
                   <p>{loc.shortDescription || loc.description}</p>
                   <div className="card-specs">
                     <span>
@@ -421,11 +421,11 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
         </p>
       </section>
       <section className="faq section" aria-labelledby="faq-title">
-        <div><span className="eyebrow">До первого кадра</span><h2 id="faq-title">Хорошие вопросы.<br /><em>Понятные ответы.</em></h2><p>Всё, что нужно знать перед заявкой.</p><Link className="text-link" to="/planner">Перейти к расписанию <Icon name="arrow" size={17} /></Link></div>
+        <div><h2 id="faq-title">Перед первой заявкой</h2><p>Всё, что нужно знать перед бронированием.</p><Link className="text-link" to="/planner">Перейти к расписанию <Icon name="arrow" size={17} /></Link></div>
         <div className="faq-items">{[
-          ["Как понять, сколько стоит вся съёмка?", "В сравнении укажите длительность: стоимость аренды пересчитается для каждой площадки. Там же можно задать общий бюджет и размер команды. Цена на участника — справочный расчёт, разделение оплаты на сайте не предусмотрено."],
+          ["Как понять, сколько стоит вся съёмка?", "В сравнении укажите длительность: стоимость аренды пересчитается для каждой площадки. Там же можно задать общий бюджет и размер команды. Цена на участника, справочный расчёт, разделение оплаты на сайте не предусмотрено."],
           ["Свободное время одинаковое у всех площадок?", "У каждой площадки своё расписание. В планировщике можно выбрать до трёх локаций и включить «Только общие слоты», чтобы увидеть время, которое подходит всем выбранным вариантам."],
-          ["Нужно ли платить при оформлении заявки?", "Оплата на сайте не принимается. После отправки заявка ожидает подтверждения администратора и удерживает интервал на два рабочих часа студии. Рабочее время — с 09:00 до 21:00 по Астане."],
+          ["Нужно ли платить при оформлении заявки?", "Оплата на сайте не принимается. После отправки заявка ожидает подтверждения администратора и удерживает интервал на два рабочих часа студии. Рабочее время, с 09:00 до 21:00 по Астане."],
           ["Можно ли сохранить подборку для команды?", "Да. Добавьте площадки в сравнение и нажмите «Поделиться сравнением». Ссылка сохранит площадки, длительность, размер команды, бюджет и выбранную дату. В «Режиссёрской» можно дополнительно скачать бриф и шот-лист."],
           ["Это реальные предложения студий?", "Карточки с пометкой «Образец» помогают познакомиться с сервисом. Площадки владельцев появляются после проверки карточки; цену и расписание ведёт владелец."],
         ].map(([question, answer]) => <details key={question} name="booking-questions"><summary>{question}<Icon name="plus" size={19} /></summary><p>{answer}</p></details>)}</div>
@@ -433,7 +433,7 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
       <section className="director-callout section" aria-labelledby="director-callout-title">
         <img src="/images/rooftop.jpg" alt="" loading="lazy" />
         <div>
-          <h2 id="director-callout-title">Соберите съёмку <em>по кадрам.</em></h2>
+          <h2 id="director-callout-title">Соберите съёмку по кадрам.</h2>
           <p>Подберите площадки под свет, команду и бюджет. Составьте шот-лист и скачайте бриф для команды.</p>
           <Link to="/director" className="button primary">Открыть режиссёрскую <Icon name="diagonal" size={18} /></Link>
         </div>
@@ -482,8 +482,8 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
         </div>
         <div>
           <p>
-            Мы — Арсен и Адильжан, сооснователи Съёмка.kz. Делаем поиск локации
-            понятным: всё важное о пространстве, времени и цене — в одном месте.
+            Мы, Арсен и Адильжан, сооснователи Съёмка.kz. Делаем поиск локации
+            понятным: всё важное о пространстве, времени и цене, в одном месте.
           </p>
           <p>
             Сервис помогает пройти путь от выбора площадки до подтверждения
@@ -563,7 +563,7 @@ function App() {
   useEffect(() => {
     const titles = { "/": "Пространство для вашей истории", "/discover": "Подбор под вашу идею", "/director": "Режиссёрская и план съёмки", "/compare": "Сравнение площадок", "/planner": "Расписание площадок", "/login": "Войти", "/profile": "Мои заявки", "/admin": "Кабинет студии" };
     titles['/complete-account'] = 'Завершение регистрации'; titles['/owner'] = 'Кабинет владельца'; titles['/brief'] = 'Подбор по брифу';
-    document.title = `${loc ? loc.name : status ? "Статус заявки" : titles[path] || "Съёмочные пространства"} — Съёмка.kz`;
+    document.title = `${loc ? loc.name : status ? "Статус заявки" : titles[path] || "Съёмочные пространства"}, Съёмка.kz`;
   }, [path, loc, Boolean(status)]);
   return (
     <>

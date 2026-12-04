@@ -5,8 +5,8 @@ import { ErrorBox, Icon, Loading } from "./ui";
 function actionLabel(action) {
   const labels = { created: "Заявка создана", expired: "Удержание истекло", blocked: "Время закрыто", unblocked: "Время открыто" };
   if (labels[action]) return labels[action];
-  const [from, through] = action.split("→");
-  return statusLabels[from] && statusLabels[through] ? `${statusLabels[from]} → ${statusLabels[through]}` : "Изменение заявки";
+  const [from, through] = action.split("");
+  return statusLabels[from] && statusLabels[through] ? `${statusLabels[from]} ${statusLabels[through]}` : "Изменение заявки";
 }
 
 export default function StudioAudit({ revision, onAuthError }) {

@@ -1,0 +1,76 @@
+{
+  "desktop": [
+    {
+      "overflow": false,
+      "route": "/discover",
+      "title": "Сначала замысел.\nПотом, пространство."
+    },
+    {
+      "overflow": false,
+      "route": "/planner",
+      "title": "Планировщик съёмки"
+    },
+    {
+      "overflow": false,
+      "route": "/compare",
+      "title": "Выберите своё\nпространство."
+    },
+    {
+      "overflow": false,
+      "route": "/director",
+      "title": "Режиссёрская"
+    },
+    {
+      "overflow": false,
+      "route": "/owner",
+      "title": "Ваше пространство.\nНовые истории."
+    },
+    {
+      "overflow": false,
+      "route": "/login",
+      "title": "Вход в личный кабинет"
+    },
+    {
+      "overflow": false,
+      "route": "/admin",
+      "title": "Все съёмки.\nПод контролем."
+    }
+  ],
+  "mobile": [
+    {
+      "clipped": [],
+      "overflow": false,
+      "route": "/discover"
+    },
+    {
+      "clipped": [],
+      "overflow": false,
+      "route": "/planner"
+    },
+    {
+      "clipped": [],
+      "overflow": false,
+      "route": "/compare"
+    },
+    {
+      "clipped": [],
+      "overflow": false,
+      "route": "/director"
+    },
+    {
+      "clipped": [],
+      "overflow": false,
+      "route": "/owner"
+    },
+    {
+      "clipped": [],
+      "overflow": false,
+      "route": "/login"
+    },
+    {
+      "clipped": [],
+      "overflow": false,
+      "route": "/admin"
+    }
+  ]
+}
