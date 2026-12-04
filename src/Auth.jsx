@@ -1,15 +1,17 @@
 import React, { useEffect, useState } from "react";
 import { api, navigate, dateLabel, money } from "./lib";
 import { ErrorBox, Link, Loading, Status } from "./ui";
+import { SocialButtons, SocialConnections, CompleteSocialAccount } from './SocialLogin';
 
 function Field({ label, ...props }) {
   return <label className="field"><span>{label}</span><input {...props} required /></label>;
 }
 export function Auth({ path }) {
-  return path === "/profile" ? <Profile /> : <AccountForm key={path} path={path} />;
+  return path === '/complete-account' ? <CompleteSocialAccount /> : path === "/profile" ? <Profile /> : <AccountForm key={path} path={path} />;
 }
 function AccountForm({ path }) {
-  const [error, setError] = useState("");
+  const messages = { denied: 'Вход отменён в сервисе. Можно попробовать снова.', failed: 'Не удалось подтвердить вход через сервис. Попробуйте ещё раз.', email: 'Сервис не предоставил подходящий email для аккаунта.', exists: 'Такой email уже есть. Войдите прежним способом и подключите сервис в профиле.', link: 'Не удалось подключить сервис к этому аккаунту. Войдите и попробуйте снова.' };
+  const [error, setError] = useState(messages[new URLSearchParams(window.location.search).get('oauth_error')] || '');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [config, setConfig] = useState(null);
@@ -45,6 +47,7 @@ function AccountForm({ path }) {
   return <section className="login-section section"><div className="login-card">
     <h1>{isRegister ? "Регистрация" : isVerify ? "Подтверждение аккаунта" : "Вход в личный кабинет"}</h1>
     {error && <ErrorBox>{error}</ErrorBox>}
+    {!isVerify && config?.providers && <><SocialButtons providers={config.providers} /><div className="social-divider">или по email</div></>}
     {!config ? <><Loading /><button className="button" onClick={() => { setError(""); api("/auth/config").then(setConfig).catch(e=>setError(e.message)); }}>Повторить загрузку</button></> : disabled ? <>
       <p>SMS-подтверждение ещё не подключено, поэтому регистрация временно недоступна. Для выбора локации и отправки заявки аккаунт не требуется.</p>
       <Link to="/#locations" className="button primary full">Выбрать локацию</Link>
@@ -84,7 +87,7 @@ function Profile() {
     {error && <><ErrorBox>{error}</ErrorBox><p><Link to="/login">Перейти ко входу</Link></p></>}
     {!user && busy ? <Loading /> : user && <><p>{user.firstName} {user.lastName}<br />{user.email} · {user.phone}</p><div className="profile-heading"><h2>Мои заявки</h2><button className="button" disabled={busy} onClick={load}>{busy ? "Обновляем…" : "Обновить"}</button></div><p className="panel-note">Здесь видны заявки, отправленные после входа в аккаунт. Для гостевых заявок используйте сохранённую личную ссылку.</p>
       {bookings.length ? <div className="profile-bookings">{bookings.map(b => <article className="profile-booking" key={b.id}><h3>{b.locationName}</h3><Status value={b.status} /><p>{dateLabel(b.date)} · {b.startTime}–{b.endTime}<br />{money(b.totalPrice)}</p><Link className="text-link" to={`/booking/${b.publicToken}`}>Открыть заявку →</Link></article>)}</div> : <p>Заявок пока нет. Выберите площадку и отправьте первую заявку.</p>}
-      <div className="market-actions"><Link to="/#locations" className="button primary">Выбрать локацию</Link><Link to="/owner" className="button">Кабинет владельца</Link></div></>}
+      <div className="market-actions"><Link to="/#locations" className="button primary">Выбрать локацию</Link><Link to="/owner" className="button">Кабинет владельца</Link></div><SocialConnections /></>}
     {!user && !busy && <button className="button" onClick={load}>Повторить загрузку</button>}
   </section>;
 }

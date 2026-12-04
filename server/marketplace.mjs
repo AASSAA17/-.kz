@@ -89,7 +89,7 @@ export async function createMarketplace({ db, now, fail, textField, requireUser,
       const mine = (await catalog()).filter(loc => loc.ownerId === user.id);
       const bookings = await db.prepare('SELECT b.* FROM bookings b JOIN listings l ON l.id=b.location_id WHERE l.owner_id=? ORDER BY b.created_at DESC,b.id').all(user.id);
       for (const b of bookings) await db.transaction(tx => expire(tx, b.location_id, b.date), [inventoryKey(b.location_id, b.date)]);
-      const current = await db.prepare('SELECT b.* FROM bookings b JOIN listings l ON l.id=b.location_id WHERE l.owner_id=? ORDER BY b.created_at DESC,b.id').all(user.id);
+      const current = await db.prepare('SELECT b.*,p.requested_at AS payment_requested_at,p.instructions AS payment_instructions,p.responded_at AS payment_responded_at FROM bookings b JOIN listings l ON l.id=b.location_id LEFT JOIN payment_requests p ON p.booking_id=b.id WHERE l.owner_id=? ORDER BY b.created_at DESC,b.id').all(user.id);
       const windows = await db.prepare('SELECT w.* FROM listing_windows w JOIN listings l ON l.id=w.location_id WHERE l.owner_id=? ORDER BY w.date').all(user.id);
       const blocks = await db.prepare('SELECT b.* FROM blocks b JOIN listings l ON l.id=b.location_id WHERE l.owner_id=? ORDER BY b.date,b.start_time').all(user.id);
       send(res, 200, { locations: mine, bookings: current.map(b => bookingDto(b, mine)), windows, blocks: blocks.map(b => blockDto(b, mine)) }); return true;

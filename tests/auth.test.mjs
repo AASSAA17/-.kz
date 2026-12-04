@@ -9,7 +9,7 @@ async function verify(f,code,n=1){return f.api('/api/auth/verify-phone',{method:
 async function login(f,n=1){const r=await f.api('/api/auth/login',{method:'POST',body:{email:account(n).email,password}});assert.equal(r.status,200);return r.headers.get('set-cookie').split(';')[0];}
 test('account registration, one-time demo verification, session persistence and private booking history',async t=>{
   const f=await fixture(t);
-  assert.deepEqual((await f.api('/api/auth/config')).data,{registrationEnabled:true,verificationMode:'local-demo'});
+  const config=(await f.api('/api/auth/config')).data;assert.equal(config.registrationEnabled,true);assert.equal(config.verificationMode,'local-demo');assert.equal(config.providers.length,3);
   assert.equal((await f.api('/api/profile/bookings')).status,401);
   const code=await register(f);
   assert.equal((await f.api('/api/auth/login',{method:'POST',body:{email:account().email,password}})).status,401);

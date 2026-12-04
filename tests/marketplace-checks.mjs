@@ -54,7 +54,19 @@ export async function exerciseMarketplace(t, a, b = a) {
     assert.equal((await mutate(`/api/owner/locations/${id}/schedule/${date}`,'DELETE')).status,409);
     const inbox=await a.api('/api/owner/dashboard',{cookie}); assert.ok(inbox.data.bookings.length>=1); assert.ok(inbox.data.bookings.every(x=>x.locationId===id)); assert.ok(inbox.data.bookings.find(x=>x.id===booking.id).phone);
     assert.equal((await a.api('/api/owner/dashboard',{cookie:other})).data.bookings.length,0);
+    const paymentPath='/api/bookings/'+booking.publicToken+'/payment';
+    assert.equal((await a.api(paymentPath,{method:'POST'})).status,409);
     assert.equal((await mutate('/api/owner/bookings/'+booking.id,'PATCH',{status:'confirmed'})).status,200);
+    const requested=await a.api(paymentPath,{method:'POST'});assert.equal(requested.status,200);assert.equal(requested.data.onlineEnabled,false);assert.equal(requested.data.amount,28000);
+    assert.equal((await b.api(paymentPath,{method:'POST'})).status,200);
+    const ownerPayment='/api/owner/bookings/'+booking.id+'/payment', instructions='Оплата на месте. Способ и подтверждающий документ согласуем до начала аренды.';
+    assert.equal((await mutate(ownerPayment,'POST',{instructions},other)).status,404);
+    assert.equal((await mutate(ownerPayment,'POST',{instructions})).status,200);
+    const privateView=await b.api(paymentPath);assert.equal(privateView.data.request.instructions,instructions);assert.equal(privateView.data.bookingStatus,'confirmed');
+    assert.equal((await a.api('/api/owner/dashboard',{cookie})).data.bookings.find(x=>x.id===booking.id).paymentRequest.instructions,instructions);
+    assert.equal(Number((await a.app.db.prepare("SELECT COUNT(*) AS count FROM audit WHERE entity_id=? AND action='payment_terms_requested'").get(booking.id)).count),1);
+    assert.ok(!(await a.api('/api/locations')).data.locations.some(l=>JSON.stringify(l).includes(instructions)));
+
     await a.restart(); assert.equal((await b.api('/api/bookings/'+booking.publicToken)).data.booking.status,'confirmed');
     assert.equal((await mutate('/api/owner/blocks','POST',{locationId:id,date,startTime:'10:00',duration:1,reason:'Недопустимое пересечение'})).status,409);
     assert.equal((await mutate('/api/owner/bookings/'+booking.id,'PATCH',{status:'cancelled',reason:''})).status,400);

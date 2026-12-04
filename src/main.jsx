@@ -14,6 +14,9 @@ import Compare, { CompareTray } from "./Compare.jsx";
 import Discovery from "./Discovery";
 import RecentSpaces from "./RecentSpaces";
 import Assistant from './Assistant';
+import CatalogFilters from './CatalogFilters';
+import useCatalogState from './useCatalogState';
+import { catalogDefaults, catalogAmenities, filterCatalog } from './catalog-state.mjs';
 import { comparisonIds, COMPARE_LIMIT } from "./comparison.mjs";
 import "./styles.css";
 import "./design.css";
@@ -125,21 +128,30 @@ const shootFormats = [
 ];
 
 function Home({ locations, error, retry, selected, toggleCompare }) {
-  const [filter, setFilter] = useState("Все локации");
-  const [format, setFormat] = useState("");
-  const [search, setSearch] = useState("");
-  const [sort, setSort] = useState("default");
-  const [heroType, setHeroType] = useState("Все локации");
-  const [searchDate, setSearchDate] = useState("");
-  const [searchDuration, setSearchDuration] = useState(1);
-  const [availability, setAvailability] = useState(null);
-  const [finding, setFinding] = useState(false);
-  const [findError, setFindError] = useState("");
-  const [crew, setCrew] = useState(0);
-  const [budget, setBudget] = useState(0);
-  const [savedOnly, setSavedOnly] = useState(false);
-  const [amenities, setAmenities] = useState([]);
-  const [ownersOnly, setOwnersOnly] = useState(false);
+  const [criteria, setCriteria, catalogSearch] = useCatalogState();
+  const { type: filter, scene: format, q: search, sort, crew, budget, saved: savedOnly, amenities, owners: ownersOnly, date: appliedDate, duration: totalDuration } = criteria;
+  const field = key => value => setCriteria(old => ({ ...old, [key]: typeof value === 'function' ? value(old[key]) : value }));
+  const setFilter=field('type'), setFormat=field('scene'), setSearch=field('q'), setSort=field('sort'), setCrew=field('crew'), setBudget=field('budget'), setSavedOnly=field('saved'), setAmenities=field('amenities'), setOwnersOnly=field('owners');
+  const [heroType, setHeroType] = useState(filter);
+  const [searchDate, setSearchDate] = useState(appliedDate);
+  const [searchDuration, setSearchDuration] = useState(totalDuration);
+  const [response, setResponse] = useState(null);
+  const [refresh, setRefresh] = useState(0);
+  const [shared, setShared] = useState(null);
+  const availabilityKey = appliedDate + '/' + totalDuration;
+  const current = response?.key === availabilityKey && response.refresh === refresh ? response : null;
+  const availability = current?.data || null;
+  const finding = Boolean(appliedDate && !current);
+  const findError = current?.error || '';
+  useEffect(() => { setHeroType(filter); setSearchDate(appliedDate); setSearchDuration(totalDuration); }, [filter, appliedDate, totalDuration]);
+  useEffect(() => {
+    if (!appliedDate) return;
+    const controller = new AbortController();
+    api('/locations/availability?' + new URLSearchParams({ date: appliedDate, duration: totalDuration }), { signal: controller.signal })
+      .then(data => { if (!controller.signal.aborted) setResponse({ key: availabilityKey, refresh, data }); })
+      .catch(error => { if (!controller.signal.aborted) setResponse({ key: availabilityKey, refresh, error: error.message }); });
+    return () => controller.abort();
+  }, [availabilityKey, appliedDate, totalDuration, refresh]);
   const [saved, setSaved] = useState(() => {
     try {
       const stored = JSON.parse(localStorage.getItem("semka-saved-locations"));
@@ -154,33 +166,15 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
     catch { /* Favorites remain available for this visit. */ }
   }
   function resetFilters() {
-    setFormat("");
-    setFilter("Все локации");
-    setHeroType("Все локации");
-    setSearch("");
-    setSearchDate("");
-    setAvailability(null);
-    setCrew(0);
-    setBudget(0);
-    setSavedOnly(false);
-    setFindError("");
-    setAmenities([]); setOwnersOnly(false);
+    setCriteria({ ...catalogDefaults, amenities: [] });
+    setResponse(null);
   }
-  async function findSpaces(event) {
+  function findSpaces(event) {
     event.preventDefault();
-    if (finding) return;
-    setFinding(true); setFindError("");
-    try {
-      const query = new URLSearchParams({ date: searchDate, duration: searchDuration });
-      const result = searchDate ? await api("/locations/availability?" + query) : null;
-      setAvailability(result);
-      setFormat("");
-      setFilter(heroType);
-      setSearch("");
-      setSavedOnly(false);
-      resultsHeading.current?.focus();
-    } catch (e) { setFindError(e.message); }
-    finally { setFinding(false); }
+    setCriteria(old => ({ ...old, date: searchDate, duration: searchDuration, type: heroType, scene: '' }));
+    setRefresh(value => value+1);
+    document.getElementById('locations')?.scrollIntoView({ block: 'start' });
+    resultsHeading.current?.focus({ preventScroll: true });
   }
   const categories = [
     "Все локации",
@@ -189,11 +183,10 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
     "На открытом воздухе",
     "Сад",
     "Ангар",
-    ...[...new Set(locations.map(l => l.type))].filter(type => !['Лофт','Циклорама','На открытом воздухе','Сад','Ангар'].includes(type)),
+    ...[...new Set(locations.map(l => l.type))].filter(type => !['Лофт','Циклорама','На открытом воздухе','Сад','Ангар','Крыша'].includes(type)),
   ];
   const timesById = new Map(availability?.locations.map(({ id, times }) => [id, times]));
-  const totalDuration = availability?.duration ?? 1;
-  const budgetLabel = availability ? "за съёмку" : "в час";
+  const budgetLabel = totalDuration > 1 ? `за ${totalDuration} ч` : "в час";
   const favoritesForPlan = saved.filter((id) => locations.some((loc) => loc.id === id)).slice(0, 3);
   const plannerParams = new URLSearchParams({ locations: favoritesForPlan.join(",") });
   if (availability) {
@@ -201,29 +194,32 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
     plannerParams.set("duration", availability.duration);
   }
   function detailLink(id, time) {
-    const path = "/locations/" + id;
-    if (!availability) return path;
-    const query = new URLSearchParams({ date: availability.date, duration: availability.duration });
-    if (time) query.set("time", time);
-    return path + "?" + query;
+    const query = new URLSearchParams({ duration: totalDuration, from: 'catalog', catalog: catalogSearch });
+    if (appliedDate) query.set('date', appliedDate);
+    if (crew) query.set('crew', crew);
+    if (budget) query.set('budget', budget);
+    if (time) query.set('time', time);
+    return '/locations/' + id + '?' + query;
   }
-  let list = locations.filter((l) => {
-    const cat = l.type === "Крыша" ? "На открытом воздухе" : l.type;
-    return (
-      (filter === "Все локации" || cat === filter || l.type === filter) &&
-      (!ownersOnly || !l.demo) && amenities.every(name => l.amenities?.includes(name)) &&
-      (!availability || timesById.get(l.id)?.length) &&
-      (!crew || l.capacity >= crew) &&
-      (!budget || l.price * totalDuration <= budget) &&
-      (!savedOnly || saved.includes(l.id)) &&
-      (!format || shootFormats.find((item) => item.id === format)?.matches(l)) &&
-      `${l.name} ${l.description} ${l.type}`
-        .toLowerCase()
-        .includes(search.toLowerCase())
-    );
-  });
-  if (sort === "price") list = [...list].sort((a, b) => a.price - b.price);
-  if (sort === "space") list = [...list].sort((a, b) => b.area - a.area);
+  const list = filterCatalog(locations, criteria, { saved, availability });
+  const chips = [
+    ...(filter !== 'Все локации' ? [{ key: 'type', label: filter, clear: () => setFilter('Все локации') }] : []),
+    ...(search ? [{ key: 'q', label: `Поиск: ${search}`, clear: () => setSearch('') }] : []),
+    ...(format ? [{ key: 'scene', label: shootFormats.find(item=>item.id===format)?.title, clear: () => setFormat('') }] : []),
+    ...(appliedDate ? [{ key: 'date', label: dateLabel(appliedDate), clear: () => field('date')('') }] : []),
+    ...(totalDuration > 1 ? [{ key: 'duration', label: `Аренда: ${totalDuration} ч`, clear: () => field('duration')(1) }] : []),
+    ...(crew ? [{ key: 'crew', label: `Команда: ${crew} чел.`, clear: () => setCrew(0) }] : []),
+    ...(budget ? [{ key: 'budget', label: `До ${money(budget)} ${budgetLabel}`, clear: () => setBudget(0) }] : []),
+    ...amenities.map(name=>({ key: name, label: name, clear: () => setAmenities(old=>old.filter(n=>n!==name)) })),
+    ...(ownersOnly ? [{ key: 'owners', label: 'Площадки владельцев', clear: () => setOwnersOnly(false) }] : []),
+    ...(savedOnly ? [{ key: 'saved', label: 'Избранное', clear: () => setSavedOnly(false) }] : []),
+    ...(sort !== 'default' ? [{ key: 'sort', label: sort === 'price' ? 'Сначала дешевле' : 'Сначала просторнее', clear: () => setSort('default') }] : []),
+  ];
+  const catalogPath='/' + (catalogSearch ? '?' + catalogSearch : '') + '#locations';
+  async function shareCatalog() {
+    try { await navigator.clipboard.writeText(window.location.origin + catalogPath); setShared({ path: catalogPath, copied: true }); }
+    catch { setShared({ path: catalogPath, copied: false }); }
+  }
   return (
     <>
       <section className="discovery-hero" aria-labelledby="discovery-title">
@@ -254,7 +250,7 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
       <section className="shoot-formats section" aria-labelledby="formats-title">
         <div className="formats-heading"><div><span className="eyebrow">Начните с идеи</span><h2 id="formats-title">Что будем снимать?</h2></div><p>Выберите формат — подскажем подходящие пространства.</p></div>
         <div className="format-grid">{shootFormats.map((item, index) => <button key={item.id} type="button" aria-pressed={format === item.id} onClick={() => {
-          setFormat(format === item.id ? "" : item.id); setFilter("Все локации"); setHeroType("Все локации"); setSearch(""); setSavedOnly(false);
+          setCriteria(old => ({ ...old, scene: format === item.id ? "" : item.id, type: "Все локации", q: "", saved: false }));
           document.getElementById("locations")?.scrollIntoView();
           resultsHeading.current?.focus({ preventScroll: true });
         }}>
@@ -272,6 +268,7 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
             Подберите площадку по времени, бюджету и размеру команды.
           </p>
         </div>
+        <div className="catalog-tool-row"><CatalogFilters criteria={criteria} onApply={setCriteria} locations={locations} saved={saved} availability={availability} count={chips.length} /><button className="catalog-share-button" onClick={shareCatalog}><Icon name="share" size={17} />{shared?.path === catalogPath && shared.copied ? "Ссылка скопирована" : "Поделиться подборкой"}</button></div>
         <div className="catalog-tools">
           <div className="filters" aria-label="Тип локации">
             {categories.map((cat) => (
@@ -279,7 +276,7 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
                 key={cat}
                 className={cat === filter ? "selected" : ""}
                 aria-pressed={cat === filter}
-                onClick={() => { setFilter(cat); setFormat(""); }}
+                onClick={() => setCriteria(old => ({ ...old, type: cat, scene: "" }))}
               >
                 {cat}
               </button>
@@ -292,7 +289,8 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
             <label className="search-field">
               <Icon name="search" size={18} />
               <input
-                placeholder="Найти локацию"
+                maxLength={80}
+                placeholder="Название или атмосфера"
                 aria-label="Найти локацию"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -300,13 +298,11 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
             </label>
             <select aria-label="Размер команды" value={crew} onChange={(e) => setCrew(Number(e.target.value))}>
               <option value={0}>Любая команда</option>
-              <option value={8}>От 8 человек</option>
-              <option value={12}>От 12 человек</option>
-              <option value={20}>От 20 человек</option>
+              {Array.from({ length: 25 }, (_,i) => <option key={i+1} value={i+1}>{i+1} чел.</option>)}
             </select>
             <select aria-label="Максимальный бюджет" value={budget} onChange={(e) => setBudget(Number(e.target.value))}>
               <option value={0}>Любой бюджет</option>
-              {[15000, 25000, 40000, 80000].map(value => (
+              {[...new Set([15000, 25000, 40000, 80000, budget].filter(Boolean))].sort((a,b)=>a-b).map(value => (
                 <option key={value} value={value}>До {money(value)} {budgetLabel}</option>
               ))}
             </select>
@@ -322,25 +318,25 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
           </div>
         </div>
         <div className="catalog-quick" aria-label="Удобства площадки">
-          {['Естественный свет','Wi-Fi','Гримёрная','Парковка'].map(name=><button key={name} aria-pressed={amenities.includes(name)} onClick={()=>setAmenities(old=>old.includes(name)?old.filter(a=>a!==name):[...old,name])}><Icon name={amenities.includes(name)?'check':'plus'} size={15} />{name}</button>)}
+          {catalogAmenities.map(name=><button key={name} aria-pressed={amenities.includes(name)} onClick={()=>setAmenities(old=>old.includes(name)?old.filter(a=>a!==name):[...old,name])}><Icon name={amenities.includes(name)?'check':'plus'} size={15} />{name}</button>)}
           <button aria-pressed={ownersOnly} onClick={()=>setOwnersOnly(!ownersOnly)}><Icon name="users" size={15} />Площадки владельцев</button>
           {(amenities.length>0||ownersOnly||filter!=='Все локации'||search||crew||budget||format||savedOnly||availability) && <button className="catalog-reset" onClick={resetFilters}>Сбросить всё <Icon name="close" size={14} /></button>}
         </div>
         <div className="catalog-meta">
           <span>
-            {list.length} {spacesLabel(list.length)}
+            {finding ? "Проверяем свободные часы…" : `${list.length} ${spacesLabel(list.length)}`}
           </span>
-          <span>{availability ? dateLabel(availability.date) + " · " + availability.duration + " ч" : "Цены за час · время Астаны"}</span>
+          <span>{appliedDate ? dateLabel(appliedDate) + " · " + totalDuration + " ч" : totalDuration > 1 ? `Полная аренда за ${totalDuration} ч · время Астаны` : "Цены за час · время Астаны"}</span>
         </div>
-        {format && <div className="format-active"><Icon name="camera" size={16} /><span>Формат: {shootFormats.find((item) => item.id === format)?.title}</span><button onClick={() => setFormat("")} aria-label="Убрать фильтр формата"><Icon name="close" size={16} /></button></div>}
+        {chips.length > 0 && <div className="catalog-active" aria-label="Активные условия поиска">{chips.map(chip => <button key={chip.key} onClick={chip.clear} aria-label={'Убрать условие: ' + chip.label}>{chip.label}<Icon name="close" size={14} /></button>)}</div>}
+        {shared?.path === catalogPath && !shared.copied && <label className="catalog-share-fallback">Скопируйте ссылку<input readOnly value={window.location.origin + catalogPath} onFocus={e=>e.target.select()} /></label>}
         <p className="compare-catalog-hint"><Icon name="compare" size={17} /> Выберите до трёх площадок, чтобы сравнить стоимость и удобства.</p>
         {savedOnly && favoritesForPlan.length > 0 && (
           <Link className="button catalog-plan" to={"/planner?" + plannerParams}>
             <Icon name="calendar" size={17} /> {favoritesForPlan.length === 1 ? "Расписание избранной локации" : `Сравнить избранное · ${favoritesForPlan.length} локации`} <Icon name="arrow" size={16} />
           </Link>
         )}
-        {availability && <button className="clear-date" onClick={() => { setAvailability(null); setSearchDate(""); }}>Убрать дату ×</button>}
-        <div aria-live="polite" className="sr-only">Найдено: {list.length}</div>
+        <div aria-live="polite" className="sr-only">{finding ? "Проверяем доступность площадок" : `Найдено: ${list.length}`}</div>
         {error ? (
           <>
             <ErrorBox>{error}</ErrorBox>
@@ -348,8 +344,10 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
               Попробовать снова
             </button>
           </>
-        ) : !locations.length ? (
-          <Loading />
+        ) : finding || !locations.length ? (
+          <div className="catalog-skeleton" role="status" aria-label="Проверяем площадки">{[1,2,3,4,5,6].map(n=><div key={n}><span /><i /><i /></div>)}</div>
+        ) : findError ? (
+          <div className="catalog-fetch-error"><ErrorBox>{findError}</ErrorBox><button className="button" onClick={()=>setRefresh(v=>v+1)}>Проверить ещё раз</button><button className="button" onClick={()=>field("date")("")}>Смотреть без даты</button></div>
         ) : list.length === 0 ? (
           <div className="empty">
             <Icon name="search" size={32} />
@@ -391,7 +389,7 @@ function Home({ locations, error, retry, selected, toggleCompare }) {
                   </div>
                   <div className="card-price">
                     <span>
-                      <b>{money(loc.price * totalDuration)}</b>{availability ? " за " + totalDuration + " ч" : " / час"}
+                      <b>{money(loc.price * totalDuration)}</b>{totalDuration > 1 ? " за " + totalDuration + " ч" : " / час"}
                     </span>
                     <span>
                       Подробнее <Icon name="arrow" size={16} />
@@ -564,7 +562,7 @@ function App() {
     locations.find((l) => String(l.id) === decodePathSegment(detail[1]));
   useEffect(() => {
     const titles = { "/": "Пространство для вашей истории", "/discover": "Подбор под вашу идею", "/director": "Режиссёрская и план съёмки", "/compare": "Сравнение площадок", "/planner": "Расписание площадок", "/login": "Войти", "/profile": "Мои заявки", "/admin": "Кабинет студии" };
-    titles['/owner'] = 'Кабинет владельца'; titles['/brief'] = 'Подбор по брифу';
+    titles['/complete-account'] = 'Завершение регистрации'; titles['/owner'] = 'Кабинет владельца'; titles['/brief'] = 'Подбор по брифу';
     document.title = `${loc ? loc.name : status ? "Статус заявки" : titles[path] || "Съёмочные пространства"} — Съёмка.kz`;
   }, [path, loc, Boolean(status)]);
   return (
@@ -575,7 +573,7 @@ function App() {
       </div>
       <Header path={path} compareCount={selected.filter((id) => locations.some((loc) => loc.id === id)).length} />
       <main id="main">
-        {path === '/owner' ? <React.Suspense fallback={<Loading />}><Owner /></React.Suspense> : path === '/brief' ? <React.Suspense fallback={<Loading />}><BriefSearch selected={selected} toggleCompare={toggleCompare} /></React.Suspense> : ["/login", "/register", "/verify-phone", "/profile"].includes(path) ? (<Auth path={path} />) : path === "/admin" ? (
+        {path === '/owner' ? <React.Suspense fallback={<Loading />}><Owner /></React.Suspense> : path === '/brief' ? <React.Suspense fallback={<Loading />}><BriefSearch selected={selected} toggleCompare={toggleCompare} /></React.Suspense> : ["/login", "/register", "/verify-phone", "/profile", "/complete-account"].includes(path) ? (<Auth path={path} />) : path === "/admin" ? (
           <React.Suspense fallback={<Loading text="Открываем кабинет студии…" />}><Admin locations={locations} /></React.Suspense>
         ) : status ? (
           <React.Suspense fallback={<Loading text="Открываем вашу съёмку…" />}><BookingRoom key={status[1]} token={status[1]} locations={locations} /></React.Suspense>

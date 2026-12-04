@@ -11,6 +11,8 @@ import { dirname, resolve, extname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createMarketplace } from "./marketplace.mjs";
 import { createHelpResponder, containsPrivateData, localHelpSelection } from './assistant.mjs';
+import { createOAuth, oauthConfiguration, exchangeOAuth } from './oauth.mjs';
+import { createPaymentRequests } from './payment-requests.mjs';
 import { rankSpaces, shootScenes, startPeriods } from "../shared/discovery.mjs";
 import { buildStudioOverview, studioDays } from "./studio-overview.mjs";
 
@@ -233,6 +235,7 @@ function staffBookingDto(row, locations = []) {
     comment: row.comment,
     reason: row.reason || "",
     updatedAt: row.updated_at,
+    paymentRequest: row.payment_requested_at ? { requestedAt: row.payment_requested_at, instructions: row.payment_instructions || '', respondedAt: row.payment_responded_at } : null,
   };
 }
 function blockDto(row, locations = []) {
@@ -259,6 +262,8 @@ export async function createApp({
   allowedOrigin = process.env.ALLOWED_ORIGIN,
   production = process.env.NODE_ENV === "production",
   assistantGenerate = localHelpSelection,
+  oauthConfigs = oauthConfiguration(),
+  oauthExchange = exchangeOAuth,
 } = {}) {
   if (
     typeof adminPassword !== "string" ||
@@ -461,6 +466,8 @@ export async function createApp({
   }
 
   const answerHelp = createHelpResponder(assistantGenerate);
+  const oauth = createOAuth({ db, now, production, allowedOrigin, fail, send, jsonBody, textField, normalizePhone, userSession, setUserCookie, configs: oauthConfigs, exchange: oauthExchange });
+  const paymentRequests = createPaymentRequests({ db, now, fail, send, jsonBody, textField, requireUser, inventoryKey, audit });
   const helpRequests = new Map();
   const marketplace = await createMarketplace({ db, now, fail, textField, requireUser, requireAdmin, jsonBody, send, validateDate, inventoryKey, interval, expire, conflict, audit, bookingDto: staffBookingDto, blockDto });
   async function api(req, res, url) {
@@ -487,6 +494,8 @@ export async function createApp({
       if (containsPrivateData(question)) fail(400, 'Уберите телефон, email, пароль и личные ссылки. Помощнику достаточно вопроса о сервисе.', 'PRIVATE_DATA');
       return send(res, 200, await answerHelp(question));
     }
+    if (await oauth.handle(req, res, path, method, url)) return;
+    if (await paymentRequests.handle(req, res, path, method)) return;
     if (await marketplace.handle(req, res, path, method)) return;
     const allLocations = await marketplace.catalog();
     const locations = allLocations.filter(l => l.status === 'published').map(marketplace.publicLocation);
@@ -813,7 +822,7 @@ export async function createApp({
       return send(res, 200, { booking: publicBooking(booking) });
     }
     if (method === "GET" && path === "/api/auth/config") {
-      return send(res, 200, { registrationEnabled: !production, verificationMode: production ? "unavailable" : "local-demo" });
+      return send(res, 200, { registrationEnabled: !production, verificationMode: production ? "unavailable" : "local-demo", providers: oauth.providers() });
     }
     if (method === "POST" && ["/api/auth/register", "/api/auth/verify-phone"].includes(path) && production) {
       fail(503, "Регистрация временно недоступна: SMS-подтверждение ещё не подключено. Вы можете оформить заявку без аккаунта.", "SMS_UNAVAILABLE");

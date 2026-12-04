@@ -61,6 +61,25 @@ function schemaSql(kind) {
       PRIMARY KEY(location_id,date)
     );
     CREATE INDEX IF NOT EXISTS user_sessions_user ON user_sessions(user_id,expires_at);
+    CREATE TABLE IF NOT EXISTS oauth_identities (
+      provider TEXT NOT NULL, subject TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      email_at_link TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(provider,subject), UNIQUE(provider,user_id)
+    );
+    CREATE TABLE IF NOT EXISTS oauth_flows (
+      state_hash TEXT PRIMARY KEY, browser_hash TEXT NOT NULL, provider TEXT NOT NULL,
+      code_verifier TEXT NOT NULL, nonce TEXT NOT NULL, return_path TEXT NOT NULL,
+      link_user_id TEXT, link_session_hash TEXT, ip_hash TEXT NOT NULL, expires_at BIGINT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS oauth_flows_expiry ON oauth_flows(expires_at,ip_hash);
+    CREATE TABLE IF NOT EXISTS oauth_enrollments (
+      token_hash TEXT PRIMARY KEY, provider TEXT NOT NULL, subject TEXT NOT NULL,
+      email TEXT NOT NULL, first_name TEXT NOT NULL, last_name TEXT NOT NULL,
+      return_path TEXT NOT NULL, expires_at BIGINT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS payment_requests (
+      booking_id TEXT PRIMARY KEY REFERENCES bookings(id), requested_at TEXT NOT NULL,
+      instructions TEXT NOT NULL DEFAULT '', responded_at TEXT
+    );
     CREATE TABLE IF NOT EXISTS auth_rate_limits (
       throttle_key TEXT PRIMARY KEY, failures INTEGER NOT NULL, reset_at BIGINT NOT NULL
     );

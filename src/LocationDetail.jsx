@@ -8,6 +8,7 @@ import AvailabilityCalendar from "./AvailabilityCalendar";
 import { validateContact, displayPhone } from "./booking-flow.mjs";
 import "./booking-flow.css";
 import { briefSettings, briefQuery } from './brief-links.mjs';
+import { catalogReturnPath } from './catalog-state.mjs';
 
 export default function LocationDetail({ location, selected, toggleCompare }) {
   const params = new URLSearchParams(window.location.search);
@@ -209,8 +210,8 @@ export default function LocationDetail({ location, selected, toggleCompare }) {
     : "";
   return (
     <div className="detail section">
-      <Link to={fromBrief ? "/brief?" + briefQuery({ ...originalBrief, date, duration, time: time || originalBrief.time }) : "/#locations"} className="back-link">
-        ← Все локации
+      <Link to={fromBrief ? "/brief?" + briefQuery({ ...originalBrief, date, duration, time: time || originalBrief.time }) : catalogReturnPath(params.get('catalog'),astanaDate(),astanaDate(90))} className="back-link">
+        {fromBrief ? '← Вернуться к брифу' : '← Вернуться к подборке'}
       </Link>
       <div className="detail-heading">
         <div>
