@@ -55,6 +55,16 @@ export async function createMarketplace({ db, now, fail, textField, requireUser,
       included: lines(body.included || '', 'Входит в аренду'), quiet: body.quiet,
       rules: textField(body.rules, 'Правила', { min: 10, max: 1500 }) };
   }
+  function scheduleTime(body, date) {
+    if (!/^(09|1\d|20):00$/.test(body.startTime) || !/^(1\d|20|21):00$/.test(body.endTime) || body.startTime >= body.endTime || Date.parse(`${date}T${body.startTime}:00+05:00`) <= now()) fail(400, 'Выберите будущий интервал с 09:00 до 21:00.', 'INVALID_TIME');
+  }
+  async function saveSchedule(tx, id, date, body) {
+    await expire(tx, id, date);
+    const outside = await tx.prepare("SELECT id FROM bookings WHERE location_id=? AND date=? AND status IN ('pending','confirmed') AND (start_time<? OR end_time>?) LIMIT 1").get(id, date, body.startTime, body.endTime);
+    if (outside) fail(409, `${date}: новый интервал исключает действующую заявку. Измените часы или сначала согласуйте отмену.`, 'ACTIVE_BOOKING');
+    await tx.prepare('INSERT INTO listing_windows(location_id,date,start_time,end_time) VALUES(?,?,?,?) ON CONFLICT(location_id,date) DO UPDATE SET start_time=excluded.start_time,end_time=excluded.end_time').run(id, date, body.startTime, body.endTime);
+    await audit(tx, id, 'schedule_opened', `${date} ${body.startTime}–${body.endTime}`);
+  }
   async function handle(req, res, path, method) {
     if (path === '/api/owner/enroll' && method === 'POST') {
       const user = await requireUser(req); const body = await jsonBody(req);
@@ -118,15 +128,24 @@ export async function createMarketplace({ db, now, fail, textField, requireUser,
     }
     if (listing?.[2] === 'schedule' && method === 'PUT') {
       const body = await jsonBody(req); const date = validateDate(body.date, now());
-      if (!/^(09|1\d|20):00$/.test(body.startTime) || !/^(1\d|20|21):00$/.test(body.endTime) || body.startTime >= body.endTime || Date.parse(`${date}T${body.startTime}:00+05:00`) <= now()) fail(400, 'Выберите будущий интервал с 09:00 до 21:00.', 'INVALID_TIME');
+      scheduleTime(body, date);
       await db.transaction(async tx => {
-        await own(tx, listing[1], user); await expire(tx, listing[1], date);
-        const outside = await tx.prepare("SELECT id FROM bookings WHERE location_id=? AND date=? AND status IN ('pending','confirmed') AND (start_time<? OR end_time>?) LIMIT 1").get(listing[1], date, body.startTime, body.endTime);
-        if (outside) fail(409, 'Новый интервал исключает действующую заявку. Сначала согласуйте её отмену.', 'ACTIVE_BOOKING');
-        await tx.prepare('INSERT INTO listing_windows(location_id,date,start_time,end_time) VALUES(?,?,?,?) ON CONFLICT(location_id,date) DO UPDATE SET start_time=excluded.start_time,end_time=excluded.end_time').run(listing[1], date, body.startTime, body.endTime);
-        await audit(tx, listing[1], 'schedule_opened', `${date} ${body.startTime}–${body.endTime}`);
+        await own(tx, listing[1], user); await saveSchedule(tx, listing[1], date, body);
       }, [inventoryKey(listing[1], date), 'listing:' + listing[1]]);
       send(res, 200, { ok: true }); return true;
+    }
+    const batch = path.match(/^\/api\/owner\/locations\/([a-z0-9-]{1,60})\/schedule\/batch$/);
+    if (batch && method === 'PUT') {
+      const body = await jsonBody(req);
+      if (!Array.isArray(body.dates) || body.dates.length < 1 || body.dates.length > 7 || new Set(body.dates).size !== body.dates.length) fail(400, 'Выберите от одной до семи разных дат.', 'INVALID_DATES');
+      const dates = body.dates.map(date => validateDate(date, now())).sort();
+      for (const date of dates) scheduleTime(body, date);
+      await db.transaction(async tx => {
+        await own(tx, batch[1], user);
+        // One transaction: a conflict on the last date rolls back every earlier change.
+        for (const date of dates) await saveSchedule(tx, batch[1], date, body);
+      }, ['listing:' + batch[1], ...dates.map(date => inventoryKey(batch[1], date))]);
+      send(res, 200, { ok: true, dates }); return true;
     }
     const closeDay = path.match(/^\/api\/owner\/locations\/([a-z0-9-]{1,60})\/schedule\/(\d{4}-\d{2}-\d{2})$/);
     if (closeDay && method === 'DELETE') {

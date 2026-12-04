@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { input } from './helpers.mjs';
 import { exerciseConversation } from './conversation-checks.mjs';
+import { exerciseSchedule } from './schedule-checks.mjs';
 
 export const listingInput = (overrides = {}) => ({ name: 'Тестовая студия пилота', type: 'Студия', address: 'Астана, учебный адрес для автотеста', description: 'Изолированная тестовая карточка. Не является реальной площадкой и не публикуется на пользовательском стенде.', price: 14000, capacity: 4, area: 40, photos: ['https://example.test/owner-photo.jpg'], quiet: 'unknown', video: '', amenities: 'Wi-Fi\nГримёрная', included: 'Свет\nСтулья', rules: 'Учебная проверка. Сменная обувь обязательна.', ...overrides });
 export async function ownerAccount(f, n = 1) {
@@ -74,6 +75,9 @@ export async function exerciseMarketplace(t, a, b = a) {
   });
   await t.test('private conversation, unread receipts, idempotent delivery and history across instances', async () => {
     await exerciseConversation(a, b, booking, cookie, other);
+  });
+  await t.test('weekly schedule batches preserve active bookings and blocks and serialize across instances', async () => {
+    await exerciseSchedule(a,b,id,cookie,other,booking);
   });
   await t.test('editing published price requires moderation again, old total remains fixed and schedules are not invented', async () => {
     assert.equal((await mutate('/api/owner/locations/'+id,'PATCH',listingInput({price:16000,quiet:'confirmed'}))).status,200);
