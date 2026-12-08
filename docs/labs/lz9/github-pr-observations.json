@@ -1,0 +1,76 @@
+{
+  "source": "https://api.github.com/repos/AASSAA17/-.kz/pulls?state=all&per_page=100",
+  "asOf": "2026-12-04",
+  "timezone": "UTC+05:00",
+  "unit": "pull_request",
+  "windows": [
+    {
+      "label": "02–06.11",
+      "done": [
+        1
+      ],
+      "main": 1,
+      "mean": 0.2705902777777778,
+      "p85": 0.2705902777777778,
+      "wip": 0.14281944444444444
+    },
+    {
+      "label": "09–13.11",
+      "done": [
+        2,
+        7,
+        8
+      ],
+      "main": 1,
+      "mean": 1.7301273148148149,
+      "p85": 3.5682187499999998,
+      "wip": 0.9493750000000001
+    }
+  ],
+  "events": [
+    {
+      "number": 1,
+      "title": "ЛЗ 10 для Semka.kz — CI, DORA и план выпуска",
+      "url": "https://github.com/AASSAA17/-.kz/pull/1",
+      "base": "main",
+      "opened": "2026-11-06T05:51:42.0000000Z",
+      "ready": "2026-11-06T07:55:55.0000000Z",
+      "merged": "2026-11-06T08:01:35.0000000Z",
+      "source": "https://api.github.com/repos/AASSAA17/-.kz/issues/1/timeline",
+      "submitted_reviews": 0
+    },
+    {
+      "number": 2,
+      "title": "Обновить каталог и бронирование Semka.kz",
+      "url": "https://github.com/AASSAA17/-.kz/pull/2",
+      "base": "main",
+      "opened": "2026-11-06T08:27:07.0000000Z",
+      "ready": "2026-11-13T08:58:45.0000000Z",
+      "merged": "2026-11-13T08:58:49.0000000Z",
+      "source": "https://api.github.com/repos/AASSAA17/-.kz/issues/2/timeline",
+      "submitted_reviews": 0
+    },
+    {
+      "number": 7,
+      "title": "ЛЗ 11 — тестирование, приёмка и эксплуатация Semka.kz",
+      "url": "https://github.com/AASSAA17/-.kz/pull/7",
+      "base": "semka-booking-experience",
+      "opened": "2026-11-13T06:55:23.0000000Z",
+      "ready": "2026-11-13T07:30:19.0000000Z",
+      "merged": "2026-11-13T07:30:34.0000000Z",
+      "source": "https://api.github.com/repos/AASSAA17/-.kz/issues/7/timeline",
+      "submitted_reviews": 0
+    },
+    {
+      "number": 8,
+      "title": "Светлый редизайн Съёмка.kz, режиссёрская и недельное расписание",
+      "url": "https://github.com/AASSAA17/-.kz/pull/8",
+      "base": "semka-booking-experience",
+      "opened": "2026-11-13T07:58:54.0000000Z",
+      "ready": "2026-11-13T08:22:59.0000000Z",
+      "merged": "2026-11-13T08:23:24.0000000Z",
+      "source": "https://api.github.com/repos/AASSAA17/-.kz/issues/8/timeline",
+      "submitted_reviews": 0
+    }
+  ]
+}
