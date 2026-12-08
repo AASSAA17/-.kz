@@ -162,6 +162,32 @@ def markdown(title,blocks):
         elif b[0]=='table':result += ['| '+' | '.join(b[1])+' |','| '+' | '.join(['---']*len(b[1]))+' |']+['| '+' | '.join(str(x).replace('|','/').replace('\n',' ') for x in row)+' |' for row in b[2]]+['']
     return '\n'.join(result)
 
+def write_lab_index():
+    special_paths = {
+        6: "../plan/lz6-probabilistic-forecast.md",
+        7: "../security/lz7-overview.md",
+    }
+    lines = [
+        "# Все лабораторные Съёмка.kz",
+        "",
+        "| ЛЗ | Где открыть |",
+        "| --- | --- |",
+    ]
+    for number, title in sorted(titles.items()):
+        path = special_paths.get(number, f"lz{number}/README.md")
+        lines.append(f"| {number} | [{title}]({path}) |")
+    lines.extend([
+        "",
+        "[Подробная карта для защиты (HTML)](../../Новые%20лабораторные.html) · "
+        "[Аудит ЛЗ 1–15 от 3 декабря](audit-2026-12-03.md)",
+        "",
+        "Единый локальный пакет создаётся `python scripts/build_portfolio.py`. "
+        "После генерации проверьте оформление отчётов Word.",
+        "",
+    ])
+    (ROOT / "docs/labs/README.md").write_text("\n".join(lines), encoding="utf-8")
+
+
 def main():
     global OUT
     parser=argparse.ArgumentParser();parser.add_argument('--out',type=pathlib.Path,default=OUT);parser.add_argument('--slides-dir',type=pathlib.Path);args=parser.parse_args();OUT=args.out.resolve()
@@ -241,6 +267,6 @@ def main():
             with (folder/'Рейтинг 10 инициатив WSJF.csv').open('w',encoding='utf-8-sig',newline='') as f:
                 writer=csv.writer(f,delimiter=';');writer.writerow(['Место','ID','Инициатива','Ценность','Срочность','Снижение риска','Размер','WSJF'])
                 for rank,r in enumerate(wsjf,1):writer.writerow([rank,r['id'],r['initiative'],r['businessValue'],r['urgency'],r['riskReduction'],r['size'],round(r['score'],3)])
-    (ROOT/'docs/labs/README.md').write_text('# Все лабораторные Съёмка.kz\n\n[Аудит 1–15](audit-2026-12-03.md).\n\n'+ '\n'.join(f'- [ЛЗ {n}: {titles[n]}](lz{n}/README.md)' for n in [9,10,11,12,13,14,15])+'\n\nЕдиный локальный пакет создаётся `python scripts/build_portfolio.py`; отчёты Word требуют визуальной проверки после генерации.\n','utf-8')
+    write_lab_index()
     print(OUT)
 if __name__=='__main__':main()
